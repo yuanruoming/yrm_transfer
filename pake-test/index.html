@@ -23,6 +23,7 @@ body.drag { outline: 3px dashed #93c5fd; outline-offset: -6px; }
 <body>
 <main>
   <h1>Pake 测试</h1>
+  <section><h2>现在是在哪里打开的</h2><div class="r" id="where"></div></section>
   <section><h2>1. 下载</h2><p>点下载，然后到「下载」文件夹看有没有 transfer-测试.txt。</p>
     <a class="b" href="/download">下载</a></section>
   <section><h2>2. 粘贴截图</h2><p>按 Win+Shift+S 截图，回到这里按 Ctrl+V。</p>
@@ -33,7 +34,8 @@ body.drag { outline: 3px dashed #93c5fd; outline-offset: -6px; }
     <button id="login">登录</button><div class="r" id="session">检查中</div></section>
   <section><h2>5. 外部链接</h2><p>应该在平时用的浏览器里打开。</p>
     <a class="b" href="https://example.com/" target="_blank" rel="noopener">打开链接</a></section>
-  <section><h2>6. 快捷键</h2><p>切到别的程序，按 Ctrl+Shift+Y，这个窗口应该出现。</p></section>
+  <section><h2>6. 快捷键</h2><p>切到别的程序，按 Ctrl+Shift+Y，这个窗口应该出现；再按一次会收起。浏览器里没有这个功能。</p></section>
+  <section><h2>7. 覆盖安装</h2><p>不卸载 1.0.0，直接安装 1.0.1。上面应该变成 1.0.1，而且仍然是已登录。</p></section>
 </main>
 <script>
 const $ = id => document.getElementById(id);
@@ -78,6 +80,10 @@ async function session() {
 }
 $('login').onclick = async () => { await fetch('/login', { method: 'POST' }); session(); };
 session();
+
+// The shell opens the page with its own version in the address.
+const shell = new URLSearchParams(location.search).get('shell');
+shell ? say('where', `Pake 程序，版本 ${shell}`, 'ok') : say('where', '普通浏览器：第 6、7 项测不了，其他结果也不能代表 Pake', 'bad');
 </script>
 </body>
 </html>

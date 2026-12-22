@@ -8,6 +8,10 @@ on:
       - .github/workflows/pake-test.yml
       - pake-test/icon.png
 
+concurrency:
+  group: pake-test
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -27,13 +31,19 @@ jobs:
         run: |
           npm install -g pake-cli@3.23.0
           mkdir out && cd out
-          pake http://localhost:8099 --name TransferTest --icon ../pake-test/icon.png \
-            --width 430 --height 780 --show-system-tray --hide-on-close true \
-            --activation-shortcut CmdOrControl+Shift+Y
-          ls -la
+          # Two versions, to check that a new installer replaces the old one. The fixed
+          # identifier keeps the login: by default it is derived from the URL.
+          for v in 1.0.0 1.0.1; do
+            pake "http://localhost:8099/?shell=$v" --name TransferTest --app-version "$v" \
+              --identifier com.yrm.transfertest --icon ../pake-test/icon.png \
+              --width 430 --height 780 --show-system-tray --hide-on-close true \
+              --activation-shortcut CmdOrControl+Shift+Y
+            mkdir "$v" && mv ./*.msi "$v/"
+          done
+          ls -R
       - uses: actions/upload-artifact@v7
         with:
           name: pake-test
-          path: out/*.msi
+          path: out/*/*.msi
           if-no-files-found: error
           retention-days: 14
