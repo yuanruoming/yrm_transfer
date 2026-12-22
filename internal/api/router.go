@@ -7,6 +7,7 @@ import (
 	"io/fs"
 	"net/http"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/go-chi/chi/v5"
@@ -14,23 +15,30 @@ import (
 
 	"yrm_transfer/internal/auth"
 	"yrm_transfer/internal/db"
+	"yrm_transfer/internal/files"
 	"yrm_transfer/internal/version"
 )
 
 // Server holds the dependencies of the handlers.
 type Server struct {
 	http.Handler
-	store    *db.Store
-	auth     *auth.Manager
-	webFS    fs.FS
-	hub      *hub
-	keepText time.Duration
-	done     chan struct{}
+	store     *db.Store
+	auth      *auth.Manager
+	files     *files.Store
+	webFS     fs.FS
+	hub       *hub
+	keepText  time.Duration
+	keepFiles time.Duration
+	thumbMu   sync.Mutex
+	done      chan struct{}
 }
 
-// New builds the server. Text and links are kept for keepText unless pinned.
-func New(store *db.Store, authMgr *auth.Manager, webDist fs.FS, keepText time.Duration) *Server {
-	s := &Server{store: store, auth: authMgr, webFS: webDist, hub: newHub(), keepText: keepText, done: make(chan struct{})}
+// New builds the server. Items are kept for keepText or keepFiles unless pinned.
+func New(store *db.Store, authMgr *auth.Manager, fileStore *files.Store, webDist fs.FS, keepText, keepFiles time.Duration) *Server {
+	s := &Server{
+		store: store, auth: authMgr, files: fileStore, webFS: webDist, hub: newHub(),
+		keepText: keepText, keepFiles: keepFiles, done: make(chan struct{}),
+	}
 
 	r := chi.NewRouter()
 	r.Use(middleware.Recoverer)
@@ -53,6 +61,11 @@ func New(store *db.Store, authMgr *auth.Manager, webDist fs.FS, keepText time.Du
 			p.Post("/items/{id}/pin", s.handlePinItem)
 			p.Post("/items/{id}/restore", s.handleRestoreItem)
 			p.Delete("/items/{id}", s.handleDeleteItem)
+			p.Get("/items/{id}/file", s.handleFile)
+			p.Get("/items/{id}/thumb", s.handleThumb)
+			p.Post("/uploads", s.handleUploadStart)
+			p.Put("/uploads/{id}", s.handleUploadChunk)
+			p.Get("/storage", s.handleStorage)
 		})
 		api.NotFound(func(w http.ResponseWriter, _ *http.Request) {
 			writeError(w, http.StatusNotFound, "not found")

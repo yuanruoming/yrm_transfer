@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"net/http/cookiejar"
 	"net/http/httptest"
+	"path/filepath"
 	"strings"
 	"testing"
 	"testing/fstest"
@@ -15,6 +16,7 @@ import (
 
 	"yrm_transfer/internal/auth"
 	"yrm_transfer/internal/db"
+	"yrm_transfer/internal/files"
 )
 
 type client struct {
@@ -52,7 +54,11 @@ func start(t *testing.T) (*db.Store, func() *client) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	app := New(store, auth.NewManager(store), fstest.MapFS{"index.html": {Data: []byte("page")}}, 30*24*time.Hour)
+	fileStore, err := files.Open(filepath.Join(store.DataDir, "files"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	app := New(store, auth.NewManager(store), fileStore, fstest.MapFS{"index.html": {Data: []byte("page")}}, 30*24*time.Hour, 7*24*time.Hour)
 	ts := httptest.NewServer(app)
 	t.Cleanup(func() { app.Close(); ts.Close(); store.Close() })
 	return store, func() *client {
@@ -73,7 +79,7 @@ func (c *client) signIn(path string) {
 func (c *client) add(id, text string) db.Item {
 	c.t.Helper()
 	var it db.Item
-	if code := c.do("POST", "/api/items", map[string]string{"clientId": id, "text": text, "deviceId": "device-01", "deviceKind": "phone"}, &it); code != 200 {
+	if code := c.do("POST", "/api/items", map[string]string{"clientId": id, "text": text}, &it); code != 200 {
 		c.t.Fatalf("add %q: %d", text, code)
 	}
 	return it
@@ -213,7 +219,7 @@ func TestTimeline(t *testing.T) {
 		t.Errorf("after restore: %d", n)
 	}
 
-	big := map[string]string{"clientId": "client-big1", "text": strings.Repeat("a", maxText+1), "deviceId": "device-01", "deviceKind": "phone"}
+	big := map[string]string{"clientId": "client-big1", "text": strings.Repeat("a", maxText+1)}
 	if code := c.do("POST", "/api/items", big, nil); code != 413 {
 		t.Errorf("too long: %d", code)
 	}
@@ -233,9 +239,9 @@ func TestPurge(t *testing.T) {
 	if p := c.list(""); len(p.Items) != 1 || p.Items[0].ID != fresh.ID {
 		t.Errorf("an expired item is still listed: %+v", p.Items)
 	}
-	ids, err := store.Purge()
-	if err != nil || len(ids) != 1 || ids[0] != old.ID {
-		t.Errorf("purge: %v %v", ids, err)
+	removed, expired, err := store.Purge()
+	if err != nil || len(removed) != 2 || len(expired) != 1 || expired[0] != old.ID {
+		t.Errorf("purge: %v %v %v", removed, expired, err)
 	}
 	var n int
 	store.DB.QueryRow(`SELECT COUNT(*) FROM items`).Scan(&n)

@@ -69,7 +69,7 @@ func (s *Server) handleListItems(w http.ResponseWriter, r *http.Request) {
 	q := db.Query{Search: strings.TrimSpace(v.Get("q")), Limit: pageSize}
 	filter := v.Get("filter")
 	switch filter {
-	case "text", "link":
+	case "text", "link", "file":
 		q.Kind = filter
 	case "", "all", "pin":
 	default:
@@ -95,15 +95,16 @@ func (s *Server) handleListItems(w http.ResponseWriter, r *http.Request) {
 			return
 		}
 	}
+	for i := range items {
+		s.addProgress(&items[i])
+	}
 	writeJSON(w, http.StatusOK, map[string]any{"pins": pins, "items": items, "hasMore": more})
 }
 
 func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request) {
 	var body struct {
-		ClientID   string `json:"clientId"`
-		Text       string `json:"text"`
-		DeviceID   string `json:"deviceId"`
-		DeviceKind string `json:"deviceKind"`
+		ClientID string `json:"clientId"`
+		Text     string `json:"text"`
 	}
 	// JSON escapes can take six bytes per character.
 	if !readJSON(w, r, 6*maxText+4096, &body) {
@@ -117,12 +118,11 @@ func (s *Server) handleAddItem(w http.ResponseWriter, r *http.Request) {
 	case len(text) > maxText || !utf8.ValidString(text):
 		writeError(w, http.StatusRequestEntityTooLarge, "text is too long (100 KB at most)")
 		return
-	case !idPattern.MatchString(body.ClientID) || !idPattern.MatchString(body.DeviceID) ||
-		(body.DeviceKind != "phone" && body.DeviceKind != "computer"):
+	case !idPattern.MatchString(body.ClientID):
 		writeError(w, http.StatusBadRequest, "invalid request")
 		return
 	}
-	it, added, err := s.store.AddItem(body.ClientID, db.Item{Kind: kind, Text: text, DeviceID: body.DeviceID, DeviceKind: body.DeviceKind}, s.keepText)
+	it, added, err := s.store.AddItem(db.Item{ClientID: body.ClientID, Kind: kind, Text: text, Ready: true}, s.keepText)
 	if err != nil {
 		s.itemError(w, err)
 		return
@@ -140,7 +140,10 @@ func (s *Server) handlePinItem(w http.ResponseWriter, r *http.Request) {
 	if !readJSON(w, r, 1024, &body) {
 		return
 	}
-	it, err := s.store.SetPinned(itemID(r), body.Pinned, s.keepText)
+	it, err := s.store.GetItem(itemID(r))
+	if err == nil {
+		it, err = s.store.SetPinned(it.ID, body.Pinned, s.keep(it))
+	}
 	if err != nil {
 		s.itemError(w, err)
 		return
@@ -151,7 +154,17 @@ func (s *Server) handlePinItem(w http.ResponseWriter, r *http.Request) {
 
 func (s *Server) handleDeleteItem(w http.ResponseWriter, r *http.Request) {
 	id := itemID(r)
-	if err := s.store.DeleteItem(id); err != nil {
+	it, err := s.store.GetItem(id)
+	if err == nil && !it.Ready {
+		// A cancelled upload is gone at once. The row goes first, so that a request still
+		// writing cannot finish it.
+		if err = s.store.Forget(id); err == nil {
+			s.files.Remove(id)
+		}
+	} else if err == nil {
+		err = s.store.DeleteItem(id)
+	}
+	if err != nil {
 		s.itemError(w, err)
 		return
 	}
@@ -169,20 +182,40 @@ func (s *Server) handleRestoreItem(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, http.StatusOK, it)
 }
 
-// purgeLoop removes expired items at the start and then once an hour.
+// purgeLoop cleans up at the start and then once an hour.
 func (s *Server) purgeLoop() {
 	for {
-		ids, err := s.store.Purge()
-		if err != nil {
-			log.Printf("[items] clean-up failed: %v", err)
-		}
-		for _, id := range ids {
-			s.hub.send("remove", map[string]int64{"id": id})
-		}
+		s.purge()
 		select {
 		case <-s.done:
 			return
 		case <-time.After(time.Hour):
 		}
 	}
+}
+
+func (s *Server) purge() {
+	removed, gone, err := s.store.Purge()
+	if err != nil {
+		log.Printf("[items] clean-up failed: %v", err)
+		return
+	}
+	uploads, err := s.store.Uploads()
+	if err != nil {
+		log.Printf("[items] clean-up failed: %v", err)
+	}
+	for _, it := range uploads {
+		if s.files.Idle(it.ID) > uploadMaxIdle && s.store.Forget(it.ID) == nil {
+			removed, gone = append(removed, it.ID), append(gone, it.ID)
+		}
+	}
+	for _, id := range removed {
+		s.files.Remove(id)
+	}
+	for _, id := range gone {
+		s.hub.send("remove", map[string]int64{"id": id})
+	}
+	// Files left behind by a crash. Only old ones: after going back to an older database,
+	// newer files would look left behind as well.
+	s.files.RemoveOrphans(s.keepFiles, s.store.Exists)
 }

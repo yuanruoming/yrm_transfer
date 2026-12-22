@@ -1,4 +1,5 @@
 let csrfToken = ''
+export const getToken = () => csrfToken
 let onSignedOut = () => {}
 
 export function setSession(token) {

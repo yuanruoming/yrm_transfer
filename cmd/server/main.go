@@ -8,6 +8,7 @@ import (
 	"net/http"
 	"os"
 	"os/signal"
+	"path/filepath"
 	"strconv"
 	"syscall"
 	"time"
@@ -15,6 +16,7 @@ import (
 	"yrm_transfer/internal/api"
 	"yrm_transfer/internal/auth"
 	"yrm_transfer/internal/db"
+	"yrm_transfer/internal/files"
 	"yrm_transfer/internal/version"
 	"yrm_transfer/web"
 )
@@ -78,7 +80,12 @@ func main() {
 		log.Fatalf("load the embedded page: %v", err)
 	}
 
-	app := api.New(store, auth.NewManager(store), dist, days("TEXT_DAYS", 30))
+	fileStore, err := files.Open(filepath.Join(dataDir, "files"))
+	if err != nil {
+		log.Fatalf("files: %v", err)
+	}
+
+	app := api.New(store, auth.NewManager(store), fileStore, dist, days("TEXT_DAYS", 30), days("FILE_DAYS", 7))
 	srv := &http.Server{Addr: addr, Handler: app, ReadHeaderTimeout: 10 * time.Second}
 	srv.RegisterOnShutdown(app.Close)
 

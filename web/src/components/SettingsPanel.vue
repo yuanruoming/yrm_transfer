@@ -1,13 +1,18 @@
 <script setup>
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { api } from '../lib/api'
 import { useLayer } from '../lib/layers'
+import { bytes } from '../lib/time'
 import { showError, showToast } from '../lib/toast'
-import Icon from './Icon.vue'
 
 defineProps({ username: String, version: String })
 const emit = defineEmits(['close', 'signed-out'])
 useLayer(() => emit('close'))
+
+const storage = ref(null)
+onMounted(async () => {
+  storage.value = await api('GET', '/api/storage').catch(() => null)
+})
 
 const current = ref('')
 const next = ref('')
@@ -40,10 +45,12 @@ async function signOut(path) {
 }
 </script>
 <template>
-  <section class="veil panel" role="dialog" aria-label="Settings">
-    <header class="top"><h1>Settings</h1><button class="ico" aria-label="Close" @click="emit('close')"><Icon name="close" /></button></header>
+  <section class="panel" aria-label="Settings">
     <div class="scroll">
-      <div class="card row"><span>Server</span><span class="dim">{{ version }}</span></div>
+      <div class="card">
+        <div class="row"><span>Server</span><span class="dim">{{ version }}</span></div>
+        <div class="row"><span>Files</span><span class="dim"><template v-if="storage">{{ bytes(storage.used) }} used<template v-if="'free' in storage"> · {{ bytes(storage.free) }} free</template></template></span></div>
+      </div>
       <form class="card" novalidate @submit.prevent="changePassword">
         <h2>Change password</h2>
         <input type="text" :value="username" autocomplete="username" hidden />

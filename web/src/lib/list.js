@@ -1,8 +1,12 @@
 // The loaded part of the timeline: { pins, items, hasMore, cursor }. cursor is the oldest
 // loaded id; it is kept apart because items below it can come and go by pin and unpin.
 
+export const isFile = (it) => ['image', 'video', 'file'].includes(it.kind)
+
 export function matches(it, filter, search) {
-  if (filter === 'pin' ? !it.pinnedAt : filter !== 'all' && it.kind !== filter) return false
+  if (filter === 'pin' && !it.pinnedAt) return false
+  if (filter === 'file' && !isFile(it)) return false
+  if ((filter === 'text' || filter === 'link') && it.kind !== filter) return false
   return !search || it.text.toLowerCase().includes(search.toLowerCase())
 }
 

@@ -1,26 +1,27 @@
 <script setup>
 import { computed, ref } from 'vue'
-import { copyText } from '../lib/clipboard'
-import { device } from '../lib/device'
-import { ago, expiry } from '../lib/time'
-import { showToast } from '../lib/toast'
+import { isFile } from '../lib/list'
+import { canCopyImage, copyItem, fileUrl } from '../lib/media'
+import { ago, bytes, expiry } from '../lib/time'
 import Icon from './Icon.vue'
 
 const props = defineProps({ item: Object, now: Number, arrived: Boolean })
-const emit = defineEmits(['menu'])
+const emit = defineEmits(['menu', 'view'])
 const open = ref(false)
-const from = computed(() => props.item.deviceId === device.deviceId ? 'This device' : props.item.deviceKind === 'phone' ? 'Phone' : 'Computer')
+const noThumb = ref(false)
 const soon = computed(() => expiry(props.item.expiresAt, props.now))
-
-async function copy() {
-  const ok = await copyText(props.item.text)
-  showToast(ok ? 'Copied' : 'Could not copy', { error: !ok })
-}
+const viewable = computed(() => props.item.ready && ['image', 'video'].includes(props.item.kind))
+const downloads = computed(() => isFile(props.item) && !(props.item.kind === 'image' && canCopyImage))
+// Being uploaded by another device.
+const percent = computed(() => Math.floor(props.item.received / props.item.size * 100))
+const stopped = computed(() => !props.item.active || props.now - props.item.seenAt > 45e3)
 
 const selecting = () => !!window.getSelection()?.toString()
 
-function toggle() {
-  if (!selecting()) open.value = !open.value
+function onText() {
+  if (selecting()) return
+  if (viewable.value) emit('view')
+  else open.value = !open.value
 }
 
 function onContext(e) {
@@ -36,13 +37,24 @@ function onMore(e) {
 </script>
 <template>
   <article class="item" :class="{ arrived }" @contextmenu="onContext">
-    <span class="kind"><Icon :name="item.kind" /></span>
+    <button v-if="viewable" class="kind" :aria-label="`Open ${item.text}`" @click="emit('view')">
+      <img v-if="item.kind === 'image' && !noThumb" :src="`/api/items/${item.id}/thumb`" alt="" loading="lazy" draggable="false" @error="noThumb = true" />
+      <Icon v-else :name="item.kind" />
+    </button>
+    <span v-else class="kind"><Icon :name="item.kind" /></span>
     <div class="body">
       <a v-if="item.kind === 'link'" class="text link" :href="item.text" target="_blank" rel="noopener noreferrer">{{ item.text }}</a>
-      <div v-else class="text" :class="{ open }" @click="toggle">{{ item.text }}</div>
-      <div class="meta"><span>{{ from }}</span><span>{{ ago(item.createdAt, now) }}</span><span v-if="soon" class="soon">{{ soon }}</span></div>
+      <div v-else class="text" :class="{ open }" @click="onText">{{ item.text }}</div>
+      <template v-if="!item.ready">
+        <div class="bar"><div :style="{ width: `${percent}%` }"></div></div>
+        <div class="meta"><span>{{ percent }}% of {{ bytes(item.size) }}</span><span v-if="stopped" class="warn-t">Upload stopped</span></div>
+      </template>
+      <div v-else class="meta"><span v-if="isFile(item)">{{ bytes(item.size) }}</span><span>{{ ago(item.createdAt, now) }}</span><span v-if="soon" class="soon">{{ soon }}</span></div>
     </div>
-    <button class="ico pri" aria-label="Copy" @click="copy"><Icon name="copy" /></button>
+    <template v-if="item.ready">
+      <a v-if="downloads" class="ico pri" :href="fileUrl(item, true)" download aria-label="Download" title="Download"><Icon name="download" /></a>
+      <button v-else class="ico pri" aria-label="Copy" title="Copy" @click="copyItem(item)"><Icon name="copy" /></button>
+    </template>
     <button class="ico" aria-label="More" aria-haspopup="menu" @click="onMore"><Icon name="more" /></button>
   </article>
 </template>

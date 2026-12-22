@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { appendPage, fromPage, put, without } from './list.js'
-import { ago, dayName, expiry } from './time.js'
+import { ago, bytes, dayName, expiry } from './time.js'
 
 const item = (id, more = {}) => ({ id, kind: 'text', text: `Note ${id}`, pinnedAt: null, ...more })
 const ids = (l) => l.items.map((i) => i.id)
@@ -17,6 +17,8 @@ test('a new item goes on top, a changed one stays in its place', () => {
 test('filter and search also apply to items that arrive', () => {
   const l = fromPage({ pins: [], items: [], hasMore: false })
   assert.deepEqual(ids(put(l, item(1), 'link', '')), [])
+  assert.deepEqual(ids(put(l, item(1), 'file', '')), [])
+  assert.deepEqual(ids(put(l, item(1, { kind: 'video' }), 'file', '')), [1])
   assert.deepEqual(ids(put(l, item(1), 'all', 'nOTE')), [1])
   assert.deepEqual(ids(put(l, item(1), 'all', 'other')), [])
 })
@@ -51,5 +53,6 @@ test('times', () => {
   assert.equal(dayName(now - 2 * 3600e3, now), 'Yesterday')
   assert.equal(dayName(now + 1000, now), 'Today')
   assert.equal(expiry(null, now), '')
+  assert.deepEqual([0, 1023, 1024, 1536 * 1024, 20 * 1024 ** 3].map(bytes), ['0 B', '1023 B', '1 KB', '1.5 MB', '20 GB'])
   assert.equal(expiry(now + 3 * 3600e3, now), 'Deleted in 3 h')
 })

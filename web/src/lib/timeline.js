@@ -1,6 +1,6 @@
 import { reactive, watch } from 'vue'
 import { api } from './api'
-import { device, isPhone } from './device'
+import { isPhone } from './device'
 import { appendPage, fromPage, put, without } from './list'
 
 export const timeline = reactive({
@@ -13,6 +13,9 @@ export const timeline = reactive({
   updated: false, // the server runs a newer version than this page
   arrived: new Set(), // just came in from another device, highlighted for a moment
 })
+
+// Ids made by this page, to tell what comes from another device.
+export const own = new Set()
 
 let events = null
 let running = false
@@ -31,6 +34,7 @@ async function load(limit = 50) {
     const page = await api('GET', `/api/items?${query({ limit })}`)
     if (mine !== request) return
     if (before !== changes) continue // the answer may be older than the change
+    for (const it of page.items) it.seenAt = Date.now()
     timeline.list = fromPage(page)
     timeline.loaded = true
     return
@@ -51,13 +55,14 @@ export async function loadMore() {
   }
 }
 
-function apply(it) {
+export function apply(it) {
   changes++
+  it.seenAt = Date.now()
   timeline.list = put(timeline.list, it, timeline.filter, timeline.search)
 }
 
 function onItem(it) {
-  const isNew = it.deviceId !== device.deviceId && Date.now() - it.createdAt < 60e3
+  const isNew = !own.has(it.clientId) && Date.now() - it.createdAt < 60e3
     && !timeline.list.items.some((i) => i.id === it.id) && !timeline.list.pins.some((i) => i.id === it.id)
   apply(it)
   if (!isNew) return
@@ -68,6 +73,11 @@ function onItem(it) {
 function drop(id) {
   changes++
   timeline.list = without(timeline.list, id)
+}
+
+function onProgress({ id, received }) {
+  const it = timeline.list.items.find((i) => i.id === id)
+  if (it) Object.assign(it, { received, active: true, seenAt: Date.now() })
 }
 
 function connect() {
@@ -94,6 +104,7 @@ function connect() {
     if (JSON.parse(e.data).version !== version) timeline.updated = true
   })
   events.addEventListener('item', (e) => onItem(JSON.parse(e.data)))
+  events.addEventListener('progress', (e) => onProgress(JSON.parse(e.data)))
   events.addEventListener('remove', (e) => drop(JSON.parse(e.data).id))
 }
 
@@ -136,7 +147,8 @@ watch(() => timeline.search, () => {
 })
 
 export async function sendText(clientId, text) {
-  apply(await api('POST', '/api/items', { clientId, text, ...device }))
+  own.add(clientId)
+  apply(await api('POST', '/api/items', { clientId, text }))
 }
 
 export async function setPinned(it, pinned) {

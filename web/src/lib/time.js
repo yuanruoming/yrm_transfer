@@ -22,3 +22,13 @@ export function expiry(expiresAt, now) {
   if (!expiresAt || expiresAt - now >= DAY) return ''
   return `Deleted in ${Math.max(1, Math.round((expiresAt - now) / HOUR))} h`
 }
+
+export function bytes(n) {
+  const units = ['B', 'KB', 'MB', 'GB', 'TB']
+  let i = 0
+  while (n >= 1024 && i < 4) {
+    n /= 1024
+    i++
+  }
+  return `${n < 10 ? Number(n.toFixed(1)) : Math.round(n)} ${units[i]}`
+}

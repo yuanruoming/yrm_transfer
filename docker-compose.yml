@@ -17,6 +17,8 @@ services:
       TZ: Asia/Kuala_Lumpur
       # Days that text and links are kept unless pinned.
       TEXT_DAYS: "30"
+      # The same for photos, videos and files.
+      FILE_DAYS: "7"
       # Only if the reverse proxy runs on another machine:
       # TRUSTED_PROXIES: <proxy IP>
     volumes:

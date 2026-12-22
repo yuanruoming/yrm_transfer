@@ -1,16 +1,18 @@
 # YRM Transfer
 
-A small self-hosted drop box between your own phone and computer. Send text or a link from one device and pick it up on the other, now or later. Everything expires on its own unless pinned.
+A small self-hosted drop box between your own phone and computer. Send text, links, photos, videos or files from one device and pick it up on the other, now or later. Everything expires on its own unless pinned.
 
 Built for one person on a home network: one account, one Go binary with a Vue page, one container.
 
-**Status: early.** Text and links work. Photos, videos and files come next, then a desktop app.
+**Status: early.** The web app works. Installing it on the phone and a desktop app come next.
 
 ## Features
 
 - One timeline for all your devices, new items show up at once
 - Copy with one tap, also over plain HTTP
-- Pin what should stay, everything else is deleted after 30 days
+- Pin what should stay, text and links are deleted after 30 days, files after 7
+- Files up to 10 GB, sent with the + button, by drag and drop or Ctrl+V; an interrupted upload continues where it stopped
+- View pictures and play videos in the page, copy a picture straight to the clipboard (needs HTTPS)
 - Search, filters, undo after deleting
 - Nothing is lost on a bad connection: the text stays in the box, and a retry is never added twice
 
@@ -27,9 +29,10 @@ Open `http://<host>:10444` and create the account right away: until then, anyone
 | Variable | Default | Purpose |
 |---|---|---|
 | `TEXT_DAYS` | `30` | Days that text and links are kept |
+| `FILE_DAYS` | `7` | Days that photos, videos and files are kept |
 | `TRUSTED_PROXIES` | this host and its Docker networks | Proxies whose `X-Forwarded-*` headers are trusted; `none` trusts no one |
 | `LISTEN_ADDR` | `:10444` | Listen address |
-| `DATA_DIR` | `/app/data` | Database |
+| `DATA_DIR` | `/app/data` | Database and files |
 
 Keep it on your LAN or behind a VPN, not directly on the internet.
 
