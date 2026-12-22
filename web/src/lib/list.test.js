@@ -1,0 +1,55 @@
+import assert from 'node:assert/strict'
+import test from 'node:test'
+import { appendPage, fromPage, put, without } from './list.js'
+import { ago, dayName, expiry } from './time.js'
+
+const item = (id, more = {}) => ({ id, kind: 'text', text: `Note ${id}`, pinnedAt: null, ...more })
+const ids = (l) => l.items.map((i) => i.id)
+
+test('a new item goes on top, a changed one stays in its place', () => {
+  let l = fromPage({ pins: [], items: [item(3), item(1)], hasMore: false })
+  l = put(l, item(4), 'all', '')
+  l = put(l, item(1, { text: 'changed' }), 'all', '')
+  assert.deepEqual(ids(l), [4, 3, 1])
+  assert.equal(l.items[2].text, 'changed')
+})
+
+test('filter and search also apply to items that arrive', () => {
+  const l = fromPage({ pins: [], items: [], hasMore: false })
+  assert.deepEqual(ids(put(l, item(1), 'link', '')), [])
+  assert.deepEqual(ids(put(l, item(1), 'all', 'nOTE')), [1])
+  assert.deepEqual(ids(put(l, item(1), 'all', 'other')), [])
+})
+
+test('pin and unpin move an item between the two parts', () => {
+  let l = fromPage({ pins: [], items: [item(2), item(1)], hasMore: false })
+  l = put(l, item(1, { pinnedAt: 10 }), 'all', '')
+  l = put(l, item(2, { pinnedAt: 20 }), 'all', '')
+  assert.deepEqual(l.pins.map((i) => i.id), [2, 1])
+  l = put(l, item(1), 'all', '')
+  assert.deepEqual([l.pins.length, ids(l)], [1, [1]])
+  assert.equal(put(l, item(2), 'pin', '').pins.length, 0)
+})
+
+test('no gap and no duplicate when an old item is unpinned before its page is loaded', () => {
+  let l = fromPage({ pins: [], items: [item(9), item(8)], hasMore: true })
+  l = put(l, item(2), 'all', '')
+  assert.deepEqual(ids(l), [9, 8])
+  l = appendPage(l, { items: [item(8), item(7), item(2)], hasMore: false })
+  assert.deepEqual(ids(l), [9, 8, 7, 2])
+})
+
+test('removing the oldest loaded item keeps the place to continue from', () => {
+  const l = without(fromPage({ pins: [], items: [item(9), item(8)], hasMore: true }), 8)
+  assert.equal(l.cursor, 8)
+})
+
+test('times', () => {
+  const now = new Date(2026, 11, 22, 1).getTime()
+  assert.equal(ago(now - 59e3, now), 'Just now')
+  assert.equal(ago(now - 25 * 3600e3, now), '1 day ago')
+  assert.equal(dayName(now - 2 * 3600e3, now), 'Yesterday')
+  assert.equal(dayName(now + 1000, now), 'Today')
+  assert.equal(expiry(null, now), '')
+  assert.equal(expiry(now + 3 * 3600e3, now), 'Deleted in 3 h')
+})

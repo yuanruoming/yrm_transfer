@@ -1,0 +1,140 @@
+package api
+
+import (
+	"log"
+	"net"
+	"net/http"
+	"os"
+	"strings"
+
+	"yrm_transfer/internal/auth"
+)
+
+// trustedProxies holds the networks from TRUSTED_PROXIES (comma-separated IPs or CIDRs).
+// Only requests whose direct peer is in this list may set X-Forwarded-For / X-Real-IP /
+// X-Forwarded-Host / X-Forwarded-Proto.
+// When unset, loopback and Docker's networks (172.16.0.0/12) are trusted: a reverse
+// proxy such as NPM runs in Docker on the same host. LAN devices (192.168.x, 10.x)
+// are not, so they cannot fake an address to get around the login rate limit.
+// Set TRUSTED_PROXIES=none to trust nobody.
+var trustedProxies []*net.IPNet
+
+const defaultTrustedProxies = "127.0.0.0/8,::1/128,172.16.0.0/12"
+
+func loadTrustedProxies() {
+	trustedProxies = nil
+	raw := strings.TrimSpace(os.Getenv("TRUSTED_PROXIES"))
+	if strings.EqualFold(raw, "none") {
+		return
+	}
+	if raw == "" {
+		raw = defaultTrustedProxies
+	}
+	for _, part := range strings.Split(raw, ",") {
+		part = strings.TrimSpace(part)
+		if part == "" {
+			continue
+		}
+		if !strings.Contains(part, "/") {
+			if ip := net.ParseIP(part); ip != nil && ip.To4() != nil {
+				part += "/32"
+			} else {
+				part += "/128"
+			}
+		}
+		_, n, err := net.ParseCIDR(part)
+		if err != nil {
+			log.Printf("[security] ignoring invalid TRUSTED_PROXIES entry %q: %v", part, err)
+			continue
+		}
+		trustedProxies = append(trustedProxies, n)
+	}
+}
+
+func peerIP(r *http.Request) net.IP {
+	host, _, err := net.SplitHostPort(r.RemoteAddr)
+	if err != nil {
+		host = r.RemoteAddr
+	}
+	return net.ParseIP(host)
+}
+
+func isTrustedProxy(r *http.Request) bool {
+	ip := peerIP(r)
+	if ip == nil {
+		return false
+	}
+	for _, n := range trustedProxies {
+		if n.Contains(ip) {
+			return true
+		}
+	}
+	return false
+}
+
+// clientIP returns the real client IP (without port). Forwarded headers are only
+// honoured when the direct peer is a trusted proxy, so they cannot be spoofed to
+// bypass the login rate limit.
+func clientIP(r *http.Request) string {
+	if isTrustedProxy(r) {
+		if xff := r.Header.Get("X-Forwarded-For"); xff != "" {
+			// Walk from the right, skipping our own trusted proxies.
+			parts := strings.Split(xff, ",")
+			for i := len(parts) - 1; i >= 0; i-- {
+				candidate := strings.TrimSpace(parts[i])
+				ip := net.ParseIP(candidate)
+				if ip == nil {
+					continue
+				}
+				trusted := false
+				for _, n := range trustedProxies {
+					if n.Contains(ip) {
+						trusted = true
+						break
+					}
+				}
+				if !trusted || i == 0 {
+					return ip.String()
+				}
+			}
+		}
+		if xr := strings.TrimSpace(r.Header.Get("X-Real-IP")); net.ParseIP(xr) != nil {
+			return xr
+		}
+	}
+	if ip := peerIP(r); ip != nil {
+		return ip.String()
+	}
+	return r.RemoteAddr
+}
+
+const appCSP = "default-src 'self'; " +
+	"script-src 'self'; " +
+	"style-src 'self' 'unsafe-inline'; " +
+	"img-src 'self' data: blob:; " +
+	"media-src 'self' blob:; " +
+	"connect-src 'self'; " +
+	"object-src 'none'; " +
+	"base-uri 'self'; " +
+	"form-action 'self'; " +
+	"frame-ancestors 'self'"
+
+// securityHeaders adds defensive response headers to every response.
+func securityHeaders(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		h := w.Header()
+		h.Set("X-Content-Type-Options", "nosniff")
+		h.Set("X-Frame-Options", "SAMEORIGIN")
+		h.Set("Referrer-Policy", "same-origin")
+		h.Set("Content-Security-Policy", appCSP)
+		if strings.HasPrefix(r.URL.Path, "/api/") {
+			h.Set("Cache-Control", "no-store")
+		}
+		next.ServeHTTP(w, r)
+	})
+}
+
+func init() {
+	loadTrustedProxies()
+	auth.TrustProxyHeaders = isTrustedProxy
+}

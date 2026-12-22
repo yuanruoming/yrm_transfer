@@ -1,0 +1,23 @@
+name: yrm_transfer
+
+services:
+  yrm_transfer:
+    image: ghcr.io/yuanruoming/yrm_transfer:latest
+    container_name: yrm_transfer
+    restart: unless-stopped
+    logging:
+      options:
+        max-size: "10m"
+        max-file: "3"
+    # IPv4 only: Docker's published ports skip the host firewall, and a home router
+    # may pass IPv6 in from the internet.
+    ports:
+      - "0.0.0.0:10444:10444"
+    environment:
+      TZ: Asia/Kuala_Lumpur
+      # Days that text and links are kept unless pinned.
+      TEXT_DAYS: "30"
+      # Only if the reverse proxy runs on another machine:
+      # TRUSTED_PROXIES: <proxy IP>
+    volumes:
+      - ./data:/app/data
