@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Pake test</title>
+<style>
+:root { color-scheme: dark; }
+* { box-sizing: border-box; }
+body { margin: 0; padding: 18px 14px; background: #0d121c; color: #f3f6fc; font: 14px/1.5 "Segoe UI", "Microsoft YaHei UI", sans-serif; }
+main { max-width: 640px; margin: 0 auto; }
+h1 { font-size: 20px; margin: 0 0 14px; }
+section { background: #1a2130; border-radius: 14px; padding: 13px 14px; margin-bottom: 9px; }
+h2 { font-size: 15px; margin: 0 0 3px; }
+p { margin: 0 0 8px; color: rgba(255,255,255,.72); }
+button, a.b { display: inline-block; padding: 7px 14px; border: 0; border-radius: 8px; background: #2563eb; color: #fff; font: inherit; text-decoration: none; cursor: pointer; }
+.r { margin-top: 8px; color: #fcd34d; overflow-wrap: anywhere; }
+.r.ok { color: #86efac; } .r.bad { color: #fca5a5; }
+img { display: block; max-width: 100%; max-height: 120px; margin-top: 8px; border-radius: 6px; }
+body.drag { outline: 3px dashed #93c5fd; outline-offset: -6px; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Pake 测试</h1>
+  <section><h2>1. 下载</h2><p>点下载，然后到「下载」文件夹看有没有 transfer-测试.txt。</p>
+    <a class="b" href="/download">下载</a></section>
+  <section><h2>2. 粘贴截图</h2><p>按 Win+Shift+S 截图，回到这里按 Ctrl+V。</p>
+    <div class="r" id="paste">等待粘贴</div></section>
+  <section><h2>3. 拖入大文件</h2><p>拖一个几 GB 的文件进来。只计算大小，不会保存。</p>
+    <div class="r" id="drop">等待拖入</div></section>
+  <section><h2>4. 保持登录</h2><p>点登录，从托盘完全退出程序，再打开。</p>
+    <button id="login">登录</button><div class="r" id="session">检查中</div></section>
+  <section><h2>5. 外部链接</h2><p>应该在平时用的浏览器里打开。</p>
+    <a class="b" href="https://example.com/" target="_blank" rel="noopener">打开链接</a></section>
+  <section><h2>6. 快捷键</h2><p>切到别的程序，按 Ctrl+Shift+Y，这个窗口应该出现。</p></section>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+const say = (id, text, state = '') => { $(id).textContent = text; $(id).className = 'r ' + state; };
+const mb = n => n >= 2 ** 30 ? (n / 2 ** 30).toFixed(2) + ' GB' : (n / 2 ** 20).toFixed(1) + ' MB';
+
+addEventListener('paste', e => {
+  const f = [...e.clipboardData.files][0];
+  if (!f) return say('paste', '收到粘贴，但里面没有图片', 'bad');
+  say('paste', `通过：${f.name}，${f.type}，${mb(f.size)}`, 'ok');
+  if (f.type.startsWith('image/')) { const i = new Image(); i.src = URL.createObjectURL(f); $('paste').append(i); }
+});
+
+let depth = 0, busy = false;
+addEventListener('dragenter', () => { depth++; document.body.classList.add('drag'); });
+addEventListener('dragleave', () => { if (--depth <= 0) { depth = 0; document.body.classList.remove('drag'); } });
+addEventListener('dragover', e => e.preventDefault());
+addEventListener('drop', async e => {
+  e.preventDefault(); depth = 0; document.body.classList.remove('drag');
+  const f = e.dataTransfer.files[0];
+  if (!f) return say('drop', '收到拖放，但里面没有文件', 'bad');
+  if (busy) return;
+  busy = true;
+  const CHUNK = 16 * 2 ** 20, start = performance.now();
+  let sent = 0;
+  try {
+    for (let at = 0; at < f.size; at += CHUNK) {
+      const res = await fetch('/upload', { method: 'POST', body: f.slice(at, at + CHUNK) });
+      if (!res.ok) throw new Error(await res.text());
+      sent += Number(await res.text());
+      say('drop', `${f.name}：${mb(sent)} / ${mb(f.size)}`);
+    }
+    const s = (performance.now() - start) / 1000;
+    say('drop', sent === f.size ? `通过：${f.name}，${mb(sent)}，${s.toFixed(1)} 秒` : `大小不对：${sent} / ${f.size}`, sent === f.size ? 'ok' : 'bad');
+  } catch (err) { say('drop', `停在 ${mb(sent)}：${err.message}`, 'bad'); }
+  busy = false;
+});
+
+async function session() {
+  const at = Number(await (await fetch('/session')).text());
+  at ? say('session', `已登录，登录时间 ${new Date(at * 1000).toLocaleString()}`, 'ok') : say('session', '未登录');
+}
+$('login').onclick = async () => { await fetch('/login', { method: 'POST' }); session(); };
+session();
+</script>
+</body>
+</html>

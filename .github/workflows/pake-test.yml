@@ -1,0 +1,39 @@
+name: Pake test
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/pake-test.yml
+      - pake-test/icon.png
+
+permissions:
+  contents: read
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - name: Build
+        shell: bash
+        # No --enable-drag-drop: it turns on the shell's own handler, and the page
+        # would no longer receive dropped files on Windows.
+        run: |
+          npm install -g pake-cli@3.23.0
+          mkdir out && cd out
+          pake http://localhost:8099 --name TransferTest --icon ../pake-test/icon.png \
+            --width 430 --height 780 --show-system-tray --hide-on-close true \
+            --activation-shortcut CmdOrControl+Shift+Y
+          ls -la
+      - uses: actions/upload-artifact@v7
+        with:
+          name: pake-test
+          path: out/*.msi
+          if-no-files-found: error
+          retention-days: 14

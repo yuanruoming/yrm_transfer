@@ -1,0 +1,10 @@
+node_modules/
+dist/
+data/
+bin/
+*.exe
+*.msi
+.DS_Store
+Thumbs.db
+.vscode/
+CLAUDE.md

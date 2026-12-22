@@ -1,0 +1,361 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>YRM Transfer prototype</title>
+<style>
+/* Colors follow YRM Docker's tokens.css */
+:root {
+  color-scheme: dark;
+  --bg: #0d121c; --window: #141926; --side: #0f1420; --card: #1a2130; --card-2: #222b3c;
+  --border: rgba(255,255,255,.09); --border-2: rgba(255,255,255,.16);
+  --text: #f3f6fc; --text-2: rgba(255,255,255,.72); --text-3: rgba(255,255,255,.55);
+  --accent: #3b82f6; --accent-h: #2563eb; --accent-soft: rgba(59,130,246,.18); --accent-t: #93c5fd;
+  --danger-t: #fca5a5; --warn-t: #fcd34d; --ok-t: #86efac;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; }
+body { background: #080b12; color: var(--text); font: 14px/1.45 "Segoe UI", "Microsoft YaHei UI", system-ui, sans-serif; display: flex; flex-direction: column; overflow: hidden; }
+button, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; border: 0; background: none; }
+:focus-visible { outline: 2px solid var(--accent-t); outline-offset: 1px; }
+svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+[hidden] { display: none !important; }
+
+/* Prototype bar, not part of the product */
+.proto { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 9px 16px; background: #05070c; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--text-2); }
+.proto b { color: var(--text); margin-right: 4px; }
+.proto button { padding: 5px 12px; border-radius: 7px; background: rgba(255,255,255,.07); }
+.proto button:hover { background: rgba(255,255,255,.12); }
+.proto button.on { background: var(--accent); color: #fff; }
+.proto .gap { flex: 1; }
+
+.stage { flex: 1; min-height: 0; display: flex; justify-content: center; align-items: center; gap: 28px; padding: 18px; }
+.dev { position: relative; display: flex; overflow: hidden; background: var(--window); border: 1px solid var(--border-2); height: 100%; }
+.dev { flex-direction: column; background: var(--bg); }
+.pc { width: 430px; flex: none; max-height: 780px; border-radius: 10px; }
+.ph { width: 386px; flex: none; max-height: 780px; border-radius: 34px; border: 7px solid #232a38; }
+.bar { flex: none; display: flex; align-items: center; height: 32px; padding-left: 12px; font-size: 12px; color: var(--text-2); background: #0a0e16; }
+.bar span { flex: 1; }
+.bar i { width: 42px; text-align: center; font-style: normal; }
+/* The same page in a wide browser window: one centered column */
+body[data-view=wide] .ph { display: none; }
+body[data-view=wide] .pc { width: 100%; }
+body[data-view=wide] .main { width: 100%; max-width: 640px; margin: 0 auto; }
+
+.logo { width: 26px; height: 26px; border-radius: 7px; background: var(--accent); display: grid; place-items: center; color: #fff; }
+.logo svg { width: 16px; height: 16px; stroke-width: 2.2; }
+.main { flex: 1; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+.top { flex: none; display: flex; align-items: center; gap: 10px; padding: 16px 16px 8px; }
+.top .title { font-size: 22px; font-weight: 600; flex: 1; }
+.top .free { font-size: 12px; color: var(--text-3); }
+.search { margin: 0 16px 8px; padding: 10px 14px; font-size: 15px; border-radius: 10px; border: 1px solid var(--border); background: rgba(255,255,255,.05); }
+.list { flex: 1; min-height: 0; overflow-y: auto; padding: 0 12px 10px; scrollbar-width: thin; scrollbar-color: rgba(255,255,255,.2) transparent; }
+.sec { font-size: 12px; color: var(--text-3); padding: 12px 2px 7px; }
+.empty { color: var(--text-3); text-align: center; padding: 70px 20px; }
+
+/* One item */
+.it { display: flex; align-items: center; gap: 11px; padding: 12px 6px 12px 12px; background: var(--card); border-radius: 16px; margin-bottom: 7px; }
+.it.new { animation: arrive 1.6s ease-out; }
+@keyframes arrive { from { background: #29477a; } }
+.ic { width: 42px; height: 42px; border-radius: 9px; background: var(--card-2); display: grid; place-items: center; color: var(--accent-t); flex: none; overflow: hidden; padding: 0; position: relative; }
+.ic img { width: 100%; height: 100%; object-fit: cover; }
+.ic.video { background: #29374f; color: #fff; }
+.body { flex: 1; min-width: 0; }
+.txt, .name { font-size: 15px; }
+.txt { white-space: pre-wrap; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.link { color: var(--accent-t); padding: 0; text-align: left; }
+.meta { display: flex; flex-wrap: wrap; gap: 3px 9px; font-size: 12px; color: var(--text-3); margin-top: 2px; }
+.meta .soon { color: var(--warn-t); }
+.meta .off { color: var(--warn-t); }
+.prog { height: 5px; border-radius: 3px; background: rgba(255,255,255,.1); margin-top: 7px; overflow: hidden; }
+.prog i { display: block; height: 100%; background: var(--accent); }
+.prog.off i { background: #f59e0b; }
+.acts { display: flex; align-items: center; gap: 2px; flex: none; }
+.btn { padding: 6px 13px; border-radius: 8px; background: rgba(255,255,255,.08); font-size: 13px; min-width: 62px; }
+.btn:hover { background: rgba(255,255,255,.14); }
+.btn.pri { background: var(--accent); color: #fff; }
+.btn.pri:hover { background: var(--accent-h); }
+.ico { width: 40px; height: 40px; border-radius: 8px; display: grid; place-items: center; color: var(--text-2); flex: none; padding: 0; }
+.ico:hover { background: rgba(255,255,255,.08); }
+.ico.pri { background: var(--accent-soft); color: var(--accent-t); }
+.ico.pri:hover { background: rgba(59,130,246,.32); }
+
+/* Composer */
+.comp { flex: none; display: flex; align-items: center; gap: 5px; padding: 9px; background: #131927; border-top: 1px solid var(--border-2); }
+.ph .comp { padding-bottom: 15px; }
+.comp:focus-within { border-color: var(--accent); }
+.comp textarea { flex: 1; min-width: 0; resize: none; border: 0; outline: 0; background: none; padding: 9px 5px; max-height: 130px; height: 40px; line-height: 22px; font-size: 16px; }
+.comp ::placeholder, .search::placeholder { color: var(--text-3); }
+
+.drop { position: absolute; inset: 10px; z-index: 5; border: 2px dashed var(--accent-t); border-radius: 12px; background: rgba(20,30,52,.93); display: grid; place-items: center; font-size: 19px; pointer-events: none; }
+.toast { position: absolute; z-index: 9; top: 14px; left: 50%; transform: translateX(-50%); background: #2a3447; border: 1px solid var(--border-2); border-radius: 10px; padding: 9px 15px; font-size: 13px; display: flex; gap: 14px; white-space: nowrap; box-shadow: 0 8px 26px rgba(0,0,0,.45); }
+.toast button { color: var(--accent-t); padding: 0; font-weight: 600; }
+
+/* Menu: popover on the computer, bottom sheet on the phone */
+.veil { position: absolute; inset: 0; z-index: 6; }
+.menu { position: absolute; background: #222a3a; border: 1px solid var(--border-2); border-radius: 10px; padding: 5px; min-width: 165px; box-shadow: 0 12px 34px rgba(0,0,0,.5); }
+.menu button { display: flex; align-items: center; gap: 11px; width: 100%; padding: 8px 11px; border-radius: 7px; text-align: left; }
+.menu button:hover { background: rgba(255,255,255,.08); }
+.menu .del { color: var(--danger-t); }
+.ph .veil { background: rgba(0,0,0,.5); }
+.ph .menu { left: 0; right: 0; bottom: 0; border-radius: 20px 20px 0 0; padding: 12px 12px 22px; border-width: 1px 0 0; }
+.ph .menu button { padding: 14px; font-size: 15px; }
+
+.view { position: absolute; inset: 0; z-index: 7; background: rgba(4,6,11,.95); display: flex; flex-direction: column; }
+.view header { display: flex; align-items: center; gap: 10px; padding: 12px 16px; }
+.view .stagev { flex: 1; min-height: 0; display: grid; place-items: center; padding: 0 16px 20px; }
+.view img, .view video { max-width: 100%; max-height: 100%; min-height: 0; border-radius: 8px; }
+.fake { width: min(100%, 620px); aspect-ratio: 16/9; border-radius: 10px; background: #29374f; display: grid; place-items: center; text-align: center; color: var(--text-2); padding: 20px; }
+
+.chips { flex: none; display: flex; gap: 7px; padding: 4px 16px 6px; overflow-x: auto; scrollbar-width: none; }
+.chips button { flex: none; padding: 8px 15px; border-radius: 18px; background: var(--card); color: var(--text-2); }
+.chips button.on { background: var(--accent); color: #fff; }
+
+/* Opened on a real phone: only the phone layout, full screen */
+@media (max-width: 760px) {
+  .proto { display: none; }
+  .stage { padding: 0; }
+  .pc { display: none !important; }
+  .ph { display: flex !important; width: 100%; max-height: none; border: 0; border-radius: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .it.new { animation: none; } }
+</style>
+</head>
+<body data-view="both">
+
+<div class="proto">
+  <b>界面原型</b>
+  <button data-view-btn="both" class="on">Pake 窗口 + 手机</button>
+  <button data-view-btn="wide">浏览器全屏</button>
+  <span class="gap"></span>
+  <button id="simVideo">模拟：手机传一段视频</button>
+  <button id="simOff">模拟：断线</button>
+  <button id="reset">重置</button>
+</div>
+
+<main class="stage">
+  <section class="dev pc" data-dev="pc" aria-label="Computer"></section>
+  <section class="dev ph" data-dev="ph" aria-label="Phone"></section>
+</main>
+
+<script>
+const I = {
+  logo: '<path d="M7 20V5M3 9l4-4 4 4M17 4v15M13 15l4 4 4-4"/>',
+  all: '<path d="M4 6h16M4 12h16M4 18h16"/>', text: '<path d="M5 6h14M12 6v13"/>',
+  link: '<path d="M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1"/>',
+  file: '<path d="M6 3h8l5 5v13H6zM14 3v5h5"/>', pin: '<path d="M9 3h6l-1 7 4 4H6l4-4zM12 14v7"/>',
+  image: '<rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="9" cy="10" r="1.6"/><path d="M4 18l5-4 3 2 4-4 5 5"/>',
+  video: '<path d="M8 5l11 7-11 7z" fill="currentColor"/>', more: '<path d="M5 12h.01M12 12h.01M19 12h.01" stroke-width="3"/>',
+  add: '<path d="M12 5v14M5 12h14"/>', paste: '<rect x="6" y="5" width="12" height="16" rx="2"/><path d="M9 5V3h6v2M9 11h6M9 15h4"/>',
+  send: '<path d="M12 20V5M5 12l7-7 7 7"/>', del: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>', x: '<path d="M6 6l12 12M18 6L6 18"/>',
+  down: '<path d="M12 4v12M6 11l6 6 6-6M5 20h14"/>', copy: '<rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V4H4v12h4"/>'
+};
+const svg = k => `<svg viewBox="0 0 24 24" aria-hidden="true">${I[k]}</svg>`;
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const H = 3600e3, D = 24 * H, GB = 1024 ** 3, MB = 1024 ** 2;
+const LABEL = { pc: 'Computer', ph: 'Phone' };
+const FILTERS = [['all','All'],['text','Text'],['link','Links'],['file','Files'],['pin','Pinned']];
+const root = { pc: document.querySelector('.pc'), ph: document.querySelector('.ph') };
+const ui = { pc: { f: 'all', q: '' }, ph: { f: 'all', q: '' } };
+let items, seq = 0, offline = false;
+
+const keep = it => it.type === 'file' ? 7 * D : 30 * D;
+function make(o) { return { id: ++seq, ts: Date.now(), pinned: false, ...o }; }
+function seed() {
+  const n = Date.now();
+  items = [
+    make({ type: 'text', text: 'Meeting room B, 3rd floor\nBring the printed form', from: 'ph', ts: n - 9 * 60e3 }),
+    make({ type: 'link', text: 'https://www.debian.org/distrib/netinst', from: 'pc', ts: n - 40 * 60e3 }),
+    make({ type: 'file', kind: 'video', name: 'VID_20261222_101533.mp4', size: 486 * MB, from: 'ph', ts: n - 3 * H }),
+    make({ type: 'file', kind: 'file', name: 'Assignment 2 - final version.pdf', size: 2.4 * MB, from: 'pc', ts: n - 26 * H }),
+    make({ type: 'file', kind: 'image', name: 'IMG_2031.jpg', size: 3.2 * MB, from: 'ph', ts: n - 6.3 * D }),
+    make({ type: 'text', text: 'Home address: 12, Jalan Contoh 3/4, 50000 Kuala Lumpur', from: 'pc', ts: n - 12 * D, pinned: true })
+  ];
+}
+const size = b => b >= GB ? (b / GB).toFixed(1) + ' GB' : b >= MB ? (b / MB).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+function when(ts) {
+  const m = Math.floor((Date.now() - ts) / 60e3);
+  return m < 1 ? 'Just now' : m < 60 ? m + ' min ago' : m < 1440 ? Math.floor(m / 60) + ' h ago' : Math.floor(m / 1440) + (m < 2880 ? ' day ago' : ' days ago');
+}
+function expiry(it) {
+  if (it.pinned) return '';
+  const left = it.ts + keep(it) - Date.now();
+  return left < D ? `<span class="soon">Deleted in ${Math.max(1, Math.round(left / H))} h</span>` : '';
+}
+
+function shell(d) {
+  const pc = d === 'pc'; // one layout; only input habits differ
+  root[d].innerHTML = (pc ? '<div class="bar" aria-hidden="true"><span>YRM Transfer</span><i>–</i><i>□</i><i>×</i></div>' : '') +
+    `<div class="main">
+      <div class="top"><span class="logo">${svg('logo')}</span><span class="title">Transfer</span><span class="free">294 GB free</span></div>
+      <input class="search" placeholder="Search" aria-label="Search">
+      <div class="chips">${FILTERS.map(([k, t]) => `<button data-f="${k}">${t}</button>`).join('')}</div>
+      <div class="list"></div>
+      <div class="comp"><button class="ico" data-a="attach" aria-label="Add files">${svg('add')}</button>
+        <textarea rows="1" aria-label="Message" placeholder="${pc ? 'Type, paste or drop files' : 'Type or paste'}"></textarea>
+        <button class="ico" data-a="paste" aria-label="Paste from clipboard">${svg('paste')}</button>
+        <button class="btn pri" data-a="send">Send</button></div>
+      <input type="file" multiple hidden></div>
+    <div class="drop" hidden>Drop to send</div>`;
+  const r = root[d], ta = r.querySelector('textarea'), file = r.querySelector('input[type=file]');
+  r.querySelector('.search').oninput = e => { ui[d].q = e.target.value.toLowerCase(); render(d); };
+  const grow = () => { ta.style.height = ''; ta.style.height = Math.min(130, ta.scrollHeight) + 'px'; };
+  ta.oninput = grow;
+  ta.onkeydown = e => { if (pc && e.key === 'Enter' && !e.shiftKey && !e.isComposing) { e.preventDefault(); sendBox(d); } };
+  ta.onpaste = e => { if (e.clipboardData.files.length) { e.preventDefault(); addFiles(d, e.clipboardData.files); } };
+  file.onchange = () => { addFiles(d, file.files); file.value = ''; };
+  if (pc) {
+    let depth = 0; const drop = r.querySelector('.drop'), has = e => [...e.dataTransfer.types].includes('Files');
+    r.ondragenter = e => { if (has(e)) { depth++; drop.hidden = false; } };
+    r.ondragleave = e => { if (has(e) && --depth <= 0) { depth = 0; drop.hidden = true; } };
+    r.ondrop = e => { depth = 0; drop.hidden = true; addFiles(d, e.dataTransfer.files); };
+  }
+  // Right click on a computer, long press on a phone
+  r.oncontextmenu = e => {
+    const el = e.target.closest('.it'), it = el && items.find(x => x.id == el.dataset.id);
+    if (it && it.up == null && !r.querySelector('.veil')) { e.preventDefault(); menu(d, el.querySelector('[data-a=more]'), it, pc ? e : null); }
+  };
+  r.onclick = e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.f) { ui[d].f = b.dataset.f; r.querySelector('.list').scrollTop = 0; return render(d); }
+    const it = items.find(x => x.id == b.closest('.it')?.dataset.id);
+    ({ attach: () => file.click(), paste: () => pasteBtn(d), send: () => sendBox(d),
+       copy: () => copy(d, it.text), open: () => window.open(it.text, '_blank', 'noopener'),
+       save: () => save(d, it), show: () => show(d, it), more: () => menu(d, b, it), cancel: () => remove(d, it) })[b.dataset.a]?.();
+  };
+}
+
+function row(it, d) {
+  const up = it.up != null, mine = it.from === d;
+  const icon = it.type !== 'file' ? `<span class="ic">${svg(it.type)}</span>`
+    : it.kind === 'file' || up ? `<span class="ic">${svg(it.kind)}</span>`
+    : `<button class="ic ${it.kind}" data-a="show" aria-label="View ${esc(it.name)}">${it.kind === 'image' && it.url ? `<img src="${it.url}" alt="">` : svg(it.kind)}</button>`;
+  const head = it.type === 'file' ? `<div class="name">${esc(it.name)}</div>` : it.type === 'link' ? `<button class="txt link" data-a="open">${esc(it.text)}</button>`
+    : `<div class="txt">${esc(it.text)}</div>`;
+  const meta = up ? `<span class="st"></span>` : `<span>${mine ? 'This device' : LABEL[it.from]}</span><span>${when(it.ts)}</span>${it.type === 'file' ? `<span>${size(it.size)}</span>` : ''}${expiry(it)}`;
+  const main = (a, icon, label) => `<button class="ico pri" data-a="${a}" aria-label="${label}">${svg(icon)}</button>`;
+  const acts = up ? (mine ? '<button class="btn" data-a="cancel">Cancel</button>' : '')
+    : (it.type === 'file' ? main('save', 'down', 'Download') : main('copy', 'copy', 'Copy')) + `<button class="ico" data-a="more" aria-label="More">${svg('more')}</button>`;
+  return `<article class="it${it.fresh && !mine ? ' new' : ''}" data-id="${it.id}">${icon}<div class="body">${head}<div class="meta">${meta}</div>${up ? '<div class="prog"><i></i></div>' : ''}</div>${acts ? `<div class="acts">${acts}</div>` : ''}</article>`;
+}
+function render(d) {
+  if (!d) { render('pc'); render('ph'); return; }
+  const { f, q } = ui[d], r = root[d];
+  const hit = items.filter(i => (f === 'all' || (f === 'pin' ? i.pinned : i.type === f)) && (!q || (i.text || i.name).toLowerCase().includes(q)));
+  const pins = hit.filter(i => i.pinned), rest = hit.filter(i => !i.pinned).sort((a, b) => b.ts - a.ts);
+  r.querySelector('.list').innerHTML = (pins.length ? '<div class="sec">Pinned</div>' + pins.map(i => row(i, d)).join('') : '')
+    + (rest.length ? '<div class="sec">Recent</div>' + rest.map(i => row(i, d)).join('') : '')
+    || `<div class="empty">${q ? 'Nothing found' : 'Nothing here yet'}</div>`;
+  r.querySelectorAll('[data-f]').forEach(b => b.classList.toggle('on', b.dataset.f === f));
+  progress();
+}
+function add(it) { it.fresh = true; items.unshift(it); render(); setTimeout(() => { it.fresh = false; }, 1600); return it; }
+
+function sendText(d, t) {
+  t = t.trim(); if (!t) return;
+  add(make({ type: /^https?:\/\/\S+$/i.test(t) ? 'link' : 'text', text: t, from: d }));
+}
+function sendBox(d) {
+  const ta = root[d].querySelector('textarea');
+  if (offline && ta.value.trim()) return toast(d, 'No connection. Your text is still here.');
+  sendText(d, ta.value); ta.value = ''; ta.style.height = '';
+  root[d].querySelector('.list').scrollTop = 0; if (d === 'pc') ta.focus();
+}
+async function pasteBtn(d) {
+  const ta = root[d].querySelector('textarea');
+  try { const t = await navigator.clipboard.readText(); if (!t) return toast(d, 'Clipboard has no text'); ta.value += t; ta.oninput(); ta.focus(); }
+  catch { ta.focus(); toast(d, d === 'pc' ? 'Press Ctrl+V to paste' : 'Hold the box, then tap Paste'); }
+}
+function addFiles(d, files) {
+  for (const f of files) {
+    if (f.size > 10 * GB) { toast(d, 'Files can be up to 10 GB'); continue; }
+    const kind = f.type.startsWith('image/') ? 'image' : f.type.startsWith('video/') ? 'video' : 'file';
+    add(make({ type: 'file', kind, name: f.name, size: f.size, url: URL.createObjectURL(f), from: d, up: 0 }));
+  }
+}
+function progress() {
+  for (const it of items) if (it.up != null) for (const el of document.querySelectorAll(`.it[data-id="${it.id}"]`)) {
+    el.querySelector('.prog i').style.width = it.up + '%';
+    el.querySelector('.prog').classList.toggle('off', offline);
+    const s = el.querySelector('.st'); s.classList.toggle('off', offline);
+    s.textContent = offline ? `Waiting for connection, continues from ${Math.floor(it.up)}%` : `${Math.floor(it.up)}% of ${size(it.size)}`;
+  }
+}
+setInterval(() => {
+  let done = false;
+  if (!offline) for (const it of items) if (it.up != null) {
+    it.up += it.size > 50 * MB ? 1.6 : 9;
+    if (it.up >= 100) { delete it.up; it.ts = Date.now(); it.fresh = true; done = true; setTimeout(() => { it.fresh = false; }, 1600); }
+  }
+  done ? render() : progress();
+}, 120);
+
+async function copy(d, t) {
+  let ok = false;
+  try { await navigator.clipboard.writeText(t); ok = true; } catch {
+    const a = document.createElement('textarea'); a.value = t; a.style.cssText = 'position:fixed;opacity:0'; document.body.append(a); a.select();
+    ok = document.execCommand('copy'); a.remove();
+  }
+  toast(d, ok ? 'Copied' : 'Could not copy');
+}
+function save(d, it) {
+  if (!it.url) return toast(d, 'Sample file: nothing to download');
+  const a = document.createElement('a'); a.href = it.url; a.download = it.name; a.click(); toast(d, 'Download started');
+}
+function remove(d, it) {
+  const at = items.indexOf(it), up = it.up != null; if (at < 0) return;
+  items.splice(at, 1); render();
+  toast(d, up ? 'Upload cancelled' : 'Deleted', up ? null : () => { items.splice(at, 0, it); render(); });
+}
+function toast(d, msg, undo) {
+  root[d].querySelector('.toast')?.remove();
+  const t = document.createElement('div'); t.className = 'toast'; t.setAttribute('role', 'status'); t.textContent = msg;
+  if (undo) { const b = document.createElement('button'); b.textContent = 'Undo'; b.onclick = () => { undo(); t.remove(); }; t.append(b); }
+  root[d].append(t); setTimeout(() => t.remove(), undo ? 5000 : 2200);
+}
+function menu(d, btn, it, at) {
+  const v = document.createElement('div'); v.className = 'veil';
+  const acts = [[it.pinned ? 'Unpin' : 'Pin', 'pin', () => { it.pinned = !it.pinned; if (!it.pinned) it.ts = Date.now(); render(); }]];
+  if (it.type === 'file') acts.push(['Copy name', 'copy', () => copy(d, it.name)]);
+  acts.push(['Delete', 'del', () => remove(d, it)]);
+  v.innerHTML = `<div class="menu">${acts.map(([t, i]) => `<button class="${i === 'del' ? 'del' : ''}">${svg(i)}${t}</button>`).join('')}</div>`;
+  v.onclick = e => { e.stopPropagation(); const b = e.target.closest('button'); v.remove(); if (b) acts[[...b.parentNode.children].indexOf(b)][2](); };
+  root[d].append(v); const m = v.firstChild;
+  if (d === 'pc') {
+    const R = root.pc.getBoundingClientRect(), B = btn.getBoundingClientRect();
+    if (at) m.style.left = Math.min(at.clientX - R.left, R.width - m.offsetWidth - 10) + 'px';
+    else m.style.right = R.right - B.right + 'px';
+    m.style.top = Math.min(at ? at.clientY - R.top : B.bottom - R.top + 4, R.height - m.offsetHeight - 10) + 'px';
+  }
+  m.querySelector('button').focus();
+}
+function show(d, it) {
+  const v = document.createElement('div'); v.className = 'view';
+  const media = !it.url ? `<div class="fake">${it.kind === 'video' ? 'Sample video. Add a real one with + to play it here.' : 'Sample photo. Add a real one with + to see it here.'}</div>`
+    : it.kind === 'video' ? `<video src="${it.url}" controls autoplay playsinline></video>` : `<img src="${it.url}" alt="${esc(it.name)}">`;
+  v.innerHTML = `<header><span class="name" style="flex:1">${esc(it.name)}</span><button class="btn">Download</button><button class="ico" aria-label="Close">${svg('x')}</button></header><div class="stagev">${media}</div>`;
+  const [dl, x] = v.querySelectorAll('header button');
+  dl.onclick = e => { e.stopPropagation(); save(d, it); }; x.onclick = e => { e.stopPropagation(); v.remove(); };
+  root[d].append(v); x.focus();
+}
+addEventListener('keydown', e => { if (e.key === 'Escape') [...document.querySelectorAll('.veil, .view')].pop()?.remove(); });
+// A file dropped outside the window must not replace the page.
+addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => e.preventDefault());
+
+document.querySelectorAll('[data-view-btn]').forEach(b => b.onclick = () => {
+  document.body.dataset.view = b.dataset.viewBtn;
+  document.querySelectorAll('[data-view-btn]').forEach(x => x.classList.toggle('on', x === b));
+});
+const off = document.getElementById('simOff');
+function setOffline(v) { offline = v; off.classList.toggle('on', v); off.textContent = v ? '模拟：恢复连接' : '模拟：断线'; progress(); }
+off.onclick = () => setOffline(!offline);
+document.getElementById('simVideo').onclick = () => add(make({ type: 'file', kind: 'video', name: 'VID_20261222_183012.mp4', size: 1.3 * GB, from: 'ph', up: 0 }));
+document.getElementById('reset').onclick = () => { setOffline(false); start(); };
+function start() { seed(); for (const d of ['pc', 'ph']) { ui[d] = { f: 'all', q: '' }; shell(d); } render(); }
+start();
+</script>
+</body>
+</html>
