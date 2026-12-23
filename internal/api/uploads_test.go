@@ -193,6 +193,50 @@ func TestPicture(t *testing.T) {
 	}
 }
 
+func TestVideoThumb(t *testing.T) {
+	_, dial := start(t)
+	c := dial()
+	c.signIn("/api/auth/setup")
+	send := func(id int64, body []byte) int {
+		t.Helper()
+		req, _ := http.NewRequest("PUT", fmt.Sprintf("%s/api/items/%d/thumb", c.base, id), bytes.NewReader(body))
+		req.Header.Set("X-CSRF-Token", c.csrf)
+		res, err := c.http.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res.Body.Close()
+		return res.StatusCode
+	}
+	var buf bytes.Buffer
+	jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 480, 270)), nil)
+
+	it, _ := c.startUpload("upload-0001", "a.mp4", 5, false)
+	if code := send(it.ID, []byte("<script>")); code != 400 {
+		t.Errorf("not a picture: %d", code)
+	}
+	if code := send(it.ID, make([]byte, maxVideoThumb+1)); code != 413 {
+		t.Errorf("too large: %d", code)
+	}
+	path := fmt.Sprintf("/api/items/%d/thumb", it.ID)
+	c.put(context.Background(), it.ID, 0, strings.NewReader("video"))
+	if res, _ := c.get(path, ""); res.StatusCode != 404 {
+		t.Errorf("without a preview: %d", res.StatusCode)
+	}
+	if code := send(it.ID, buf.Bytes()); code != 200 {
+		t.Errorf("send: %d", code)
+	}
+	res, body := c.get(path, "")
+	cfg, _, err := image.DecodeConfig(bytes.NewReader(body))
+	if err != nil || cfg.Width != 240 {
+		t.Errorf("preview: %d %v %+v", res.StatusCode, err, cfg)
+	}
+	other, _ := c.startUpload("upload-0002", "a.pdf", 5, false)
+	if code := send(other.ID, buf.Bytes()); code != 404 {
+		t.Errorf("preview of a document: %d", code)
+	}
+}
+
 func TestClassifyFile(t *testing.T) {
 	for _, c := range [][3]string{
 		{"a.MP4", "", "video"}, {"a.svg", "image/svg+xml", "file"}, {"a.html", "text/html", "file"},

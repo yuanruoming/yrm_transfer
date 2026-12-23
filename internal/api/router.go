@@ -63,6 +63,7 @@ func New(store *db.Store, authMgr *auth.Manager, fileStore *files.Store, webDist
 			p.Delete("/items/{id}", s.handleDeleteItem)
 			p.Get("/items/{id}/file", s.handleFile)
 			p.Get("/items/{id}/thumb", s.handleThumb)
+			p.Put("/items/{id}/thumb", s.handleVideoThumb)
 			p.Post("/uploads", s.handleUploadStart)
 			p.Put("/uploads/{id}", s.handleUploadChunk)
 			p.Get("/storage", s.handleStorage)

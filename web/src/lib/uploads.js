@@ -2,6 +2,7 @@ import { reactive } from 'vue'
 import { api, getToken } from './api'
 import { randomId } from './device'
 import { apply, own } from './timeline'
+import { sendVideoThumb } from './videoThumb'
 
 // Files go one at a time and in chunks. After a broken connection the server says how much
 // it has and the upload continues from there. Choosing the same file again after the page
@@ -34,7 +35,7 @@ export function addUploads(files) {
   for (const file of files) {
     let clientId = recall(file)
     if (!clientId || uploads.some((u) => u.clientId === clientId)) clientId = randomId()
-    uploads.push({ key: ++seq, file, name: file.name, size: file.size, clientId, id: 0, started: false, sent: 0, speed: 0, state: 'queued', error: '', canceled: false, xhr: null })
+    uploads.push({ key: ++seq, file, name: file.name, size: file.size, clientId, id: 0, started: false, pictured: false, sent: 0, speed: 0, state: 'queued', error: '', canceled: false, xhr: null })
   }
   pump()
 }
@@ -72,6 +73,10 @@ async function run(u) {
       let it = await api('POST', '/api/uploads', { clientId: u.clientId, name: u.name, mime: u.file.type, size: u.size, resume: u.started })
       u.id = it.id
       u.started = true
+      if (it.kind === 'video' && !it.ready && !u.pictured) {
+        u.pictured = true
+        await sendVideoThumb(u.id, u.file) // first, so that it is there when the video is complete
+      }
       while (!it.ready && !u.canceled) {
         u.sent = it.received
         it = await sendChunk(u, it.received)
@@ -88,7 +93,7 @@ async function run(u) {
       if (e.status === 404) {
         // Cancelled on another device, or the remembered id is used up.
         const wasStarted = u.started
-        Object.assign(u, { clientId: randomId(), id: 0, started: false, sent: 0 })
+        Object.assign(u, { clientId: randomId(), id: 0, started: false, pictured: false, sent: 0 })
         remember(u.file, null)
         if (!wasStarted && ++refused <= MAX_REFUSED) continue
         return fail(u, 'Canceled on another device')

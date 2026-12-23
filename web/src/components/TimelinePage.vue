@@ -76,7 +76,7 @@ const reload = () => location.reload()
     </div>
 
     <Composer @sent="onSent" />
-    <Viewer v-if="viewed" :item="viewed" @close="viewed = null" />
+    <Transition name="fade"><Viewer v-if="viewed" :item="viewed" @close="viewed = null" /></Transition>
     <ItemMenu v-if="menu" :item="menu.item" :at="menu.at" @close="menu = null" />
   </main>
 </template>

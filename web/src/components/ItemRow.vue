@@ -38,7 +38,10 @@ function onMore(e) {
 <template>
   <article class="item" :class="{ arrived }" @contextmenu="onContext">
     <button v-if="viewable" class="kind" :aria-label="`Open ${item.text}`" @click="emit('view')">
-      <img v-if="item.kind === 'image' && !noThumb" :src="`/api/items/${item.id}/thumb`" alt="" loading="lazy" draggable="false" @error="noThumb = true" />
+      <template v-if="!noThumb">
+        <img :src="`/api/items/${item.id}/thumb`" alt="" loading="lazy" draggable="false" @error="noThumb = true" />
+        <Icon v-if="item.kind === 'video'" name="play" />
+      </template>
       <Icon v-else :name="item.kind" />
     </button>
     <span v-else class="kind"><Icon :name="item.kind" /></span>

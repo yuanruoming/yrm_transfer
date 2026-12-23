@@ -4,14 +4,13 @@ A small self-hosted drop box between your own phone and computer. Send text, lin
 
 Built for one person on a home network: one account, one Go binary with a Vue page, one container.
 
-**Status: early.** The web app works. Installing it on the phone and a desktop app come next.
-
 ## Features
 
 - One timeline for all your devices, new items show up at once
 - Copy with one tap, also over plain HTTP
 - Pin what should stay, text and links are deleted after 30 days, files after 7
 - Files up to 10 GB, sent with the + button, by drag and drop or Ctrl+V; an interrupted upload continues where it stopped
+- Install it on the home screen of a phone (needs HTTPS)
 - View pictures and play videos in the page, copy a picture straight to the clipboard (needs HTTPS)
 - Search, filters, undo after deleting
 - Nothing is lost on a bad connection: the text stays in the box, and a retry is never added twice

@@ -1,6 +1,7 @@
 package api
 
 import (
+	"bytes"
 	"errors"
 	"io"
 	"log"
@@ -22,6 +23,7 @@ import (
 const (
 	maxFile       = 10 << 30
 	maxChunk      = 32 << 20
+	maxVideoThumb = 1 << 20
 	reserve       = 512 << 20 // always left free on the disk
 	stallTimeout  = 60 * time.Second
 	uploadMaxIdle = 24 * time.Hour // an upload nobody continued
@@ -300,17 +302,55 @@ func (s *Server) handleFile(w http.ResponseWriter, r *http.Request) {
 	http.ServeContent(w, r, "", info.ModTime(), f)
 }
 
-// handleThumb sends a small preview of a picture, made on first use.
+// handleVideoThumb takes a picture from a video, made by the browser that sends it: there is
+// no video decoder here. It is decoded and made small like any other picture.
+func (s *Server) handleVideoThumb(w http.ResponseWriter, r *http.Request) {
+	it, err := s.store.GetItem(itemID(r))
+	if err == nil && it.Kind != "video" {
+		err = db.ErrNotFound
+	}
+	if err != nil {
+		s.itemError(w, err)
+		return
+	}
+	sent, err := io.ReadAll(http.MaxBytesReader(w, r.Body, maxVideoThumb))
+	if err != nil {
+		writeError(w, http.StatusRequestEntityTooLarge, "the preview is too large")
+		return
+	}
+	s.thumbMu.Lock()
+	defer s.thumbMu.Unlock()
+	data, err := thumbs.Make(bytes.NewReader(sent))
+	if err != nil {
+		writeError(w, http.StatusBadRequest, "this is not a picture")
+		return
+	}
+	s.saveThumb(it.ID, data)
+	writeJSON(w, http.StatusOK, map[string]bool{"ok": true})
+}
+
+func (s *Server) saveThumb(id int64, data []byte) {
+	tmp := s.files.ThumbPath(id) + ".tmp"
+	if os.WriteFile(tmp, data, 0o644) == nil {
+		_ = os.Rename(tmp, s.files.ThumbPath(id))
+	}
+}
+
+// handleThumb sends a small preview: of a picture, made on first use, or of a video, when
+// the sender could make one.
 func (s *Server) handleThumb(w http.ResponseWriter, r *http.Request) {
 	it, ok := s.readyFile(w, r)
 	if !ok {
 		return
 	}
-	if it.Kind != "image" {
-		writeError(w, http.StatusNotFound, "no preview")
-		return
+	var data []byte
+	err := os.ErrNotExist
+	switch it.Kind {
+	case "image":
+		data, err = s.thumb(it.ID)
+	case "video":
+		data, err = os.ReadFile(s.files.ThumbPath(it.ID))
 	}
-	data, err := s.thumb(it.ID)
 	if err != nil {
 		writeError(w, http.StatusNotFound, "no preview")
 		return
@@ -339,10 +379,7 @@ func (s *Server) thumb(id int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	tmp := s.files.ThumbPath(id) + ".tmp"
-	if os.WriteFile(tmp, data, 0o644) == nil {
-		_ = os.Rename(tmp, s.files.ThumbPath(id))
-	}
+	s.saveThumb(id, data)
 	return data, nil
 }
 

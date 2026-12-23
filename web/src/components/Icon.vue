@@ -14,6 +14,8 @@ const PATHS = {
   plus: 'M12 5v14M5 12h14',
   retry: 'M20 12a8 8 0 1 1-2.5-5.8M20 3v5h-5',
   close: 'M6 6l12 12M18 6L6 18',
+  maximize: 'M5 5h14v14H5z',
+  restore: 'M5 9h10v10H5zM9 9V5h10v10h-4',
   expand: 'M14 4h6v6M20 4l-7 7M10 20H4v-6M4 20l7-7',
   shrink: 'M20 10h-6V4M14 10l7-7M4 14h6v6M10 14l-7 7',
   play: 'M7 4l13 8-13 8z',
