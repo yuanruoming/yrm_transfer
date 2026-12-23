@@ -2,7 +2,7 @@ name: yrm_transfer
 
 services:
   yrm_transfer:
-    image: ghcr.io/yuanruoming/yrm_transfer:latest
+    image: ghcr.io/yuanruoming/yrm_transfer:1
     container_name: yrm_transfer
     restart: unless-stopped
     logging:
