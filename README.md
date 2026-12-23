@@ -29,6 +29,7 @@ Open `http://<host>:10444` and create the account right away: until then, anyone
 |---|---|---|
 | `TEXT_DAYS` | `30` | Days that text and links are kept |
 | `FILE_DAYS` | `7` | Days that photos, videos and files are kept |
+| `FRAME_ANCESTORS` | none | Addresses that may show it in a window, such as YRM Docker, separated by spaces |
 | `TRUSTED_PROXIES` | this host and its Docker networks | Proxies whose `X-Forwarded-*` headers are trusted; `none` trusts no one |
 | `LISTEN_ADDR` | `:10444` | Listen address |
 | `DATA_DIR` | `/app/data` | Database and files |

@@ -87,7 +87,7 @@ func (s *Server) handleEvents(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("X-Accel-Buffering", "no") // nginx would hold events back
 	w.WriteHeader(http.StatusOK)
-	hello, _ := json.Marshal(map[string]string{"version": version.Short()})
+	hello, _ := json.Marshal(map[string]string{"build": version.Build()})
 	_, _ = fmt.Fprintf(w, "event: hello\ndata: %s\n\n", hello)
 	flusher.Flush()
 

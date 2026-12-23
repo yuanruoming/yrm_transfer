@@ -7,10 +7,13 @@ var (
 	Commit  = ""    // short git commit
 )
 
-// Short is a one-line label such as "v1.0.0 (0977717)".
+// Short is what people see: the release, or the commit while there is none.
 func Short() string {
-	if Commit == "" {
-		return Version
+	if Version == "dev" && Commit != "" {
+		return "dev " + Commit
 	}
-	return Version + " (" + Commit + ")"
+	return Version
 }
+
+// Build tells two builds apart, so that an open page notices an update.
+func Build() string { return Version + "+" + Commit }

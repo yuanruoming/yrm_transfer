@@ -10,7 +10,7 @@ export const timeline = reactive({
   loaded: false,
   loadingMore: false,
   offline: false,
-  updated: false, // the server runs a newer version than this page
+  updated: false, // the server runs a newer build than this page
   arrived: new Set(), // just came in from another device, highlighted for a moment
 })
 
@@ -19,7 +19,7 @@ export const own = new Set()
 
 let events = null
 let running = false
-let version = ''
+let build = ''
 let request = 0 // answers to older requests are dropped
 let changes = 0 // counts live changes, to notice one that came in during a request
 let retryTimer = 0
@@ -101,7 +101,7 @@ function connect() {
     }, 3000)
   }
   events.addEventListener('hello', (e) => {
-    if (JSON.parse(e.data).version !== version) timeline.updated = true
+    if (JSON.parse(e.data).build !== build) timeline.updated = true
   })
   events.addEventListener('item', (e) => onItem(JSON.parse(e.data)))
   events.addEventListener('progress', (e) => onProgress(JSON.parse(e.data)))
@@ -125,9 +125,9 @@ document.addEventListener('visibilitychange', () => {
   else connect()
 })
 
-export function start(serverVersion) {
+export function start(serverBuild) {
   running = true
-  version = serverVersion
+  build = serverBuild
   Object.assign(timeline, { filter: 'all', search: '', loaded: false, offline: false, updated: false })
   timeline.list = { pins: [], items: [], hasMore: false, cursor: 0 }
   connect()

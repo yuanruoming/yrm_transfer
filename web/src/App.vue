@@ -17,7 +17,7 @@ function signedIn(data) {
   setSession(data.csrfToken)
   settings.value = false
   state.value = 'ready'
-  start(data.version)
+  start(data.build)
 }
 
 function signedOut() {

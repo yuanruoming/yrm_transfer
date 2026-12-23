@@ -121,6 +121,7 @@ func (s *Server) writeSession(w http.ResponseWriter, sess *auth.Session) {
 		"csrfToken":     sess.CSRFToken,
 		"username":      s.auth.Username(),
 		"version":       version.Short(),
+		"build":         version.Build(),
 	})
 }
 
