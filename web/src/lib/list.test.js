@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { appendPage, fromPage, put, without } from './list.js'
-import { ago, bytes, dayName, expiry } from './time.js'
+import { ago, bytes, clock, dayName, expiry } from './time.js'
 
 const item = (id, more = {}) => ({ id, kind: 'text', text: `Note ${id}`, pinnedAt: null, ...more })
 const ids = (l) => l.items.map((i) => i.id)
@@ -55,4 +55,8 @@ test('times', () => {
   assert.equal(expiry(null, now), '')
   assert.deepEqual([0, 1023, 1024, 1536 * 1024, 20 * 1024 ** 3].map(bytes), ['0 B', '1023 B', '1 KB', '1.5 MB', '20 GB'])
   assert.equal(expiry(now + 3 * 3600e3, now), 'Deleted in 3 h')
+})
+
+test('video position', () => {
+  assert.deepEqual([0, 65.9, 3723].map(clock), ['0:00', '1:05', '1:02:03'])
 })

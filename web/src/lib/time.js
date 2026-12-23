@@ -32,3 +32,12 @@ export function bytes(n) {
   }
   return `${n < 10 ? Number(n.toFixed(1)) : Math.round(n)} ${units[i]}`
 }
+
+// Position in a video: 1:05, 1:02:03
+export function clock(seconds) {
+  const s = Math.floor(seconds)
+  const two = (n) => String(n).padStart(2, '0')
+  const h = Math.floor(s / 3600)
+  const m = Math.floor(s / 60) % 60
+  return `${h ? `${h}:${two(m)}` : m}:${two(s % 60)}`
+}
