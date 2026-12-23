@@ -19,9 +19,12 @@ const stopped = computed(() => !props.item.active || props.now - props.item.seen
 const selecting = () => !!window.getSelection()?.toString()
 
 function onText() {
-  if (selecting()) return
-  if (viewable.value) emit('view')
-  else open.value = !open.value
+  if (!viewable.value && !selecting()) open.value = !open.value
+}
+
+// Photos and videos open from anywhere on the row.
+function onRow(e) {
+  if (viewable.value && !selecting() && !e.target.closest('a, button')) emit('view')
 }
 
 function onContext(e) {
@@ -36,7 +39,7 @@ function onMore(e) {
 }
 </script>
 <template>
-  <article class="item" :class="{ arrived }" @contextmenu="onContext">
+  <article class="item" :class="{ arrived, viewable }" @click="onRow" @contextmenu="onContext">
     <button v-if="viewable" class="kind" :aria-label="`Open ${item.text}`" @click="emit('view')">
       <template v-if="!noThumb">
         <img :src="`/api/items/${item.id}/thumb`" alt="" loading="lazy" draggable="false" @error="noThumb = true" />
