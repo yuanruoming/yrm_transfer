@@ -92,11 +92,19 @@ svg { width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; s
 .wide .note { margin: 2px var(--pad) 6px; }
 .wide .list { padding: 0 calc(var(--pad) - var(--bar-w, 0px)) 10px var(--pad); }
 .wide .panel .scroll { padding: 16px calc(var(--pad) - var(--bar-w, 0px)) 20px var(--pad); }
-.wide .composer { padding-left: var(--pad); padding-right: var(--pad); }
-.side { width: 196px; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 16px 12px; background: #0a0e17; border-right: 1px solid rgba(255, 255, 255, .09); }
-.side button { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid transparent; border-radius: 10px; color: var(--text-2); }
+.wide .composer { margin: 6px var(--pad) 16px; padding: 7px 8px; border: 1px solid var(--border); border-radius: 14px; }
+.wide .composer:focus-within { border-color: rgba(96, 165, 250, .5); }
+.wide .starting .composer { opacity: 0; } /* its place is known once the list is */
+.wide .empty { height: calc(100% - 10px); padding: 0 20px 60px; display: grid; place-items: center; }
+.wide .fresh { --pad: max(20px, calc((100% - 640px) / 2)); justify-content: center; }
+.fresh .composer { flex-wrap: wrap; justify-content: space-between; margin-bottom: 0; padding: 10px; }
+.fresh .composer textarea { order: -1; flex: 1 0 100%; min-height: 110px; }
+.fresh .add { display: flex; align-items: center; gap: 8px; }
+.hint { padding: 12px 20px 60px; text-align: center; font-size: 13px; color: var(--text-3); }
+.side { width: 196px; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 16px 12px; background: #090c14; }
+.side button { display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 10px; color: var(--text-2); }
 .side button:hover { background: rgba(255, 255, 255, .06); }
-.side button.on { border-color: rgba(96, 165, 250, .35); background: var(--accent-soft); color: var(--accent-t); }
+.side button.on { background: var(--accent-soft); color: var(--accent-t); }
 .side svg { width: 16px; height: 16px; }
 .side .last { margin-top: auto; }
 
