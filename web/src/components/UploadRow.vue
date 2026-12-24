@@ -23,7 +23,7 @@ const percent = computed(() => props.upload.size ? Math.floor(props.upload.sent 
         </template>
       </div>
     </div>
-    <button v-if="upload.state === 'error'" class="ico pri" aria-label="Try again" title="Try again" @click="retryUpload(upload)"><Icon name="retry" /></button>
-    <button class="ico" aria-label="Cancel upload" title="Cancel upload" @click="cancelUpload(upload)"><Icon name="close" /></button>
+    <button v-if="upload.state === 'error'" class="ico pri" aria-label="Try again" @click="retryUpload(upload)"><Icon name="retry" /></button>
+    <button class="ico" aria-label="Cancel upload" @click="cancelUpload(upload)"><Icon name="close" /></button>
   </article>
 </template>

@@ -1,5 +1,6 @@
 <script>
 const PATHS = {
+  all: 'M4 6h16M4 12h16M4 18h16',
   text: 'M5 6h14M12 6v13',
   link: 'M10 14a4 4 0 0 0 6 0l3-3a4 4 0 0 0-6-6l-1 1M14 10a4 4 0 0 0-6 0l-3 3a4 4 0 0 0 6 6l1-1',
   pin: 'M9 3h6l-1 7 4 4H6l4-4zM12 14v7',

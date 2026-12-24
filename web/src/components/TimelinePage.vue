@@ -1,15 +1,16 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, ref, watch } from 'vue'
+import { FILTERS } from '../lib/filters'
 import { dayName } from '../lib/time'
 import { loadMore, timeline } from '../lib/timeline'
 import { uploads } from '../lib/uploads'
+import { wide } from '../lib/wide'
 import Composer from './Composer.vue'
 import ItemMenu from './ItemMenu.vue'
 import ItemRow from './ItemRow.vue'
 import UploadRow from './UploadRow.vue'
 import Viewer from './Viewer.vue'
 
-const FILTERS = { all: 'All', text: 'Text', link: 'Links', file: 'Files', pin: 'Pinned' }
 const PINS = 2 // on top of the full list, the others are one tap away
 
 const scroller = ref(null)
@@ -53,8 +54,8 @@ const reload = () => location.reload()
 <template>
   <main class="page">
     <input v-model="timeline.search" class="field search" type="search" placeholder="Search" aria-label="Search" />
-    <nav class="chips">
-      <button v-for="(label, key) in FILTERS" :key="key" :class="{ on: timeline.filter === key }" :aria-pressed="timeline.filter === key" @click="timeline.filter = key">{{ label }}</button>
+    <nav v-if="!wide" class="chips">
+      <button v-for="f in FILTERS" :key="f.key" :class="{ on: timeline.filter === f.key }" :aria-pressed="timeline.filter === f.key" @click="timeline.filter = f.key">{{ f.label }}</button>
     </nav>
     <div v-if="timeline.offline" class="note warn" role="status">No connection, trying again…</div>
     <div v-else-if="timeline.updated" class="note"><span>A new version is ready</span><button class="btn pri" @click="reload">Reload</button></div>

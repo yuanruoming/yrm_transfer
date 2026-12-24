@@ -120,7 +120,7 @@ onBeforeUnmount(() => {
 <template>
   <form class="composer" @submit.prevent="send">
     <input ref="picker" type="file" multiple hidden @change="onPick" />
-    <button type="button" class="ico" aria-label="Add photos or files" title="Add photos or files" @click="picker.click()"><Icon name="plus" /></button>
+    <button type="button" class="ico" aria-label="Add photos or files" @click="picker.click()"><Icon name="plus" /></button>
     <textarea ref="box" v-model="text" rows="1" :readonly="busy" placeholder="Type or paste" aria-label="Message" @keydown.enter="onEnter"></textarea>
     <button v-if="canRead" type="button" class="ico" aria-label="Paste from clipboard" @click="paste"><Icon name="paste" /></button>
     <button class="btn pri" :disabled="busy || !text.trim()">Send</button>

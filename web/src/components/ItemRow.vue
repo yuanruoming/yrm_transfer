@@ -58,8 +58,8 @@ function onMore(e) {
       <div v-else class="meta"><span v-if="isFile(item)">{{ bytes(item.size) }}</span><span>{{ ago(item.createdAt, now) }}</span><span v-if="soon" class="soon">{{ soon }}</span></div>
     </div>
     <template v-if="item.ready">
-      <a v-if="downloads" class="ico pri" :href="fileUrl(item, true)" download aria-label="Download" title="Download"><Icon name="download" /></a>
-      <button v-else class="ico pri" aria-label="Copy" title="Copy" @click="copyItem(item)"><Icon name="copy" /></button>
+      <a v-if="downloads" class="ico pri" :href="fileUrl(item, true)" download aria-label="Download"><Icon name="download" /></a>
+      <button v-else class="ico pri" aria-label="Copy" @click="copyItem(item)"><Icon name="copy" /></button>
     </template>
     <button class="ico" aria-label="More" aria-haspopup="menu" @click="onMore"><Icon name="more" /></button>
   </article>

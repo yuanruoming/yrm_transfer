@@ -3,9 +3,11 @@ import { ref } from 'vue'
 import { api, setSession, setSignedOutHandler } from './lib/api'
 import { start, stop } from './lib/timeline'
 import { hideToast, toast } from './lib/toast'
+import { wide } from './lib/wide'
 import Icon from './components/Icon.vue'
 import LoginPage from './components/LoginPage.vue'
 import SettingsPanel from './components/SettingsPanel.vue'
+import Sidebar from './components/Sidebar.vue'
 import TimelinePage from './components/TimelinePage.vue'
 
 const state = ref('loading') // loading, failed, setup, login, ready
@@ -51,7 +53,8 @@ function undo() {
   <div v-else-if="state === 'failed'" class="login"><p>No connection to the server</p><button class="btn pri" @click="boot">Try again</button></div>
   <template v-else-if="state === 'ready'">
     <div class="page">
-    <header class="top">
+    <Sidebar v-if="wide" v-model:settings="settings" />
+    <header v-else class="top">
       <img src="/favicon.svg" alt="" width="30" height="30" />
       <h1>{{ settings ? 'Settings' : 'Transfer' }}</h1>
       <button class="ico" :aria-label="settings ? 'Close' : 'Settings'" @click="settings = !settings"><Icon :name="settings ? 'close' : 'settings'" /></button>

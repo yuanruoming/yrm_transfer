@@ -1,4 +1,4 @@
-/* Colors follow YRM Docker. One narrow layout for phones, the desktop window and browsers. */
+/* Colors follow YRM Docker. One column for phones and narrow windows; .wide (lib/wide.js) adds a sidebar. */
 :root {
   color-scheme: dark;
   --bg: #0d121c;
@@ -81,6 +81,24 @@ svg { width: 19px; height: 19px; flex: none; fill: none; stroke: currentColor; s
 
 .composer { flex: none; display: flex; align-items: center; gap: 5px; padding: 9px 16px calc(9px + env(safe-area-inset-bottom)); background: var(--bar); border-top: 1px solid var(--border); }
 .composer textarea { flex: 1; min-width: 0; height: 42px; max-height: 130px; padding: 10px 6px; border: 0; outline: 0; resize: none; background: none; font-size: 16px; line-height: 22px; }
+
+/* A sidebar, and the content up to 900px wide in the middle of the rest. */
+.wide #app { max-width: none; }
+.wide #app > .page { flex-direction: row; }
+.wide .below { --pad: max(20px, calc((100% - 900px) / 2)); }
+.wide .panel { --pad: max(20px, calc((100% - 560px) / 2)); }
+.wide .field { font-size: 14px; }
+.wide .search { margin: 16px var(--pad) 8px; }
+.wide .note { margin: 2px var(--pad) 6px; }
+.wide .list { padding: 0 calc(var(--pad) - var(--bar-w, 0px)) 10px var(--pad); }
+.wide .panel .scroll { padding: 16px calc(var(--pad) - var(--bar-w, 0px)) 20px var(--pad); }
+.wide .composer { padding-left: var(--pad); padding-right: var(--pad); }
+.side { width: 196px; flex: none; display: flex; flex-direction: column; gap: 4px; padding: 16px 12px; background: #0a0e17; border-right: 1px solid rgba(255, 255, 255, .09); }
+.side button { display: flex; align-items: center; gap: 10px; padding: 9px 12px; border: 1px solid transparent; border-radius: 10px; color: var(--text-2); }
+.side button:hover { background: rgba(255, 255, 255, .06); }
+.side button.on { border-color: rgba(96, 165, 250, .35); background: var(--accent-soft); color: var(--accent-t); }
+.side svg { width: 16px; height: 16px; }
+.side .last { margin-top: auto; }
 
 .veil { position: fixed; inset: 0; z-index: 5; }
 .veil.dim { background: rgba(0, 0, 0, .5); }

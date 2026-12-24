@@ -131,10 +131,10 @@ onBeforeUnmount(() => {
     <div ref="box" class="window" :class="{ idle }" role="dialog" aria-modal="true" :aria-label="item.text" tabindex="-1" @pointermove="wake">
       <header @dblclick.self="toggleSize">
         <span @dblclick="toggleSize">{{ item.text }}</span>
-        <button v-if="item.kind === 'image' && canCopyImage" class="ico" aria-label="Copy" title="Copy" @click="copyItem(item)"><Icon name="copy" /></button>
-        <a class="ico" :href="fileUrl(item, true)" download aria-label="Download" title="Download"><Icon name="download" /></a>
-        <button v-if="!isPhone && !full" class="ico" :aria-label="large ? 'Smaller' : 'Larger'" :title="large ? 'Smaller' : 'Larger'" @click="toggleSize"><Icon :name="large ? 'restore' : 'maximize'" /></button>
-        <button class="ico" aria-label="Close" title="Close" @click="emit('close')"><Icon name="close" /></button>
+        <button v-if="item.kind === 'image' && canCopyImage" class="ico" aria-label="Copy" @click="copyItem(item)"><Icon name="copy" /></button>
+        <a class="ico" :href="fileUrl(item, true)" download aria-label="Download"><Icon name="download" /></a>
+        <button v-if="!isPhone && !full" class="ico" :aria-label="large ? 'Smaller' : 'Larger'" @click="toggleSize"><Icon :name="large ? 'restore' : 'maximize'" /></button>
+        <button class="ico" aria-label="Close" @click="emit('close')"><Icon name="close" /></button>
       </header>
       <div class="stage">
         <p v-if="failed">This browser cannot show it. Download it instead.</p>
