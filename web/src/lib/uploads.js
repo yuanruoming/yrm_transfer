@@ -35,7 +35,7 @@ export function addUploads(files) {
   for (const file of files) {
     let clientId = recall(file)
     if (!clientId || uploads.some((u) => u.clientId === clientId)) clientId = randomId()
-    uploads.push({ key: ++seq, file, name: file.name, size: file.size, clientId, id: 0, started: false, pictured: false, sent: 0, speed: 0, state: 'queued', error: '', canceled: false, xhr: null })
+    uploads.push({ key: ++seq, file, name: file.name, size: file.size, clientId, id: 0, createdAt: Date.now(), started: false, pictured: false, sent: 0, speed: 0, speedAt: 0, state: 'queued', error: '', canceled: false, xhr: null })
   }
   pump()
 }
@@ -72,6 +72,7 @@ async function run(u) {
       remember(u.file, u.clientId)
       let it = await api('POST', '/api/uploads', { clientId: u.clientId, name: u.name, mime: u.file.type, size: u.size, resume: u.started })
       u.id = it.id
+      u.createdAt = it.createdAt
       u.started = true
       if (it.kind === 'video' && !it.ready && !u.pictured) {
         u.pictured = true
@@ -136,8 +137,10 @@ function sendChunk(u, offset) {
     xhr.upload.onprogress = (e) => {
       alive()
       u.sent = offset + e.loaded
-      const sec = (performance.now() - started) / 1000
-      if (sec > 0.3) u.speed = e.loaded / sec
+      const now = performance.now()
+      if (now - started < 300 || now - u.speedAt < 1000) return // once a second is readable
+      u.speedAt = now
+      u.speed = e.loaded / (now - started) * 1000
     }
     xhr.onloadend = () => clearTimeout(stall)
     xhr.onload = () => {

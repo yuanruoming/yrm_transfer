@@ -6,7 +6,6 @@ import { addUploads } from '../lib/uploads'
 import { showError, showToast } from '../lib/toast'
 import Icon from './Icon.vue'
 
-const props = defineProps({ large: Boolean })
 const emit = defineEmits(['sent'])
 const box = ref(null)
 const picker = ref(null)
@@ -16,7 +15,7 @@ const busy = ref(false)
 const canRead = isPhone && window.isSecureContext && !!navigator.clipboard?.readText
 let attempt = null // { text, id }: sending the same text again after an error is a retry
 
-watch([text, () => props.large], async () => {
+watch(text, async () => {
   await nextTick()
   box.value.style.height = ''
   box.value.style.height = `${Math.min(130, box.value.scrollHeight)}px`
@@ -121,7 +120,7 @@ onBeforeUnmount(() => {
 <template>
   <form class="composer" @submit.prevent="send">
     <input ref="picker" type="file" multiple hidden @change="onPick" />
-    <button type="button" :class="large ? 'btn add' : 'ico'" aria-label="Add photos or files" @click="picker.click()"><Icon name="plus" /><template v-if="large">Add files</template></button>
+    <button type="button" class="ico" aria-label="Add photos or files" @click="picker.click()"><Icon name="plus" /></button>
     <textarea ref="box" v-model="text" rows="1" :readonly="busy" placeholder="Type or paste" aria-label="Message" @keydown.enter="onEnter"></textarea>
     <button v-if="canRead" type="button" class="ico" aria-label="Paste from clipboard" @click="paste"><Icon name="paste" /></button>
     <button class="btn pri" :disabled="busy || !text.trim()">Send</button>

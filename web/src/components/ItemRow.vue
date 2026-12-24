@@ -61,6 +61,6 @@ function onMore(e) {
       <a v-if="downloads" class="ico pri" :href="fileUrl(item, true)" download aria-label="Download"><Icon name="download" /></a>
       <button v-else class="ico pri" aria-label="Copy" @click="copyItem(item)"><Icon name="copy" /></button>
     </template>
-    <button class="ico" aria-label="More" aria-haspopup="menu" @click="onMore"><Icon name="more" /></button>
+    <button class="ico" :class="{ only: !item.ready }" aria-label="More" aria-haspopup="menu" @click="onMore"><Icon name="more" /></button>
   </article>
 </template>

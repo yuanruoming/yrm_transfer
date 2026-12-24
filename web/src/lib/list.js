@@ -24,6 +24,17 @@ export function without(list, id) {
   return { ...list, pins: list.pins.filter((i) => i.id !== id), items: list.items.filter((i) => i.id !== id) }
 }
 
+// withUploads puts this page's uploads where their finished items will be, so that nothing
+// moves when one completes. Returns [{ key, id, createdAt, item | upload }], newest first.
+export function withUploads(items, uploads) {
+  const mine = new Set(uploads.map((u) => u.clientId)) // the server reports them as items as well
+  const rows = items.filter((i) => !mine.has(i.clientId))
+    .map((item) => ({ key: item.clientId, id: item.id, createdAt: item.createdAt, item }))
+  // The ones still waiting get the next ids, in the order they were added.
+  for (const u of uploads) rows.push({ key: u.clientId, id: u.id || Infinity, seq: u.key, createdAt: u.createdAt, upload: u })
+  return rows.sort((a, b) => (a.id === b.id ? b.seq - a.seq : b.id - a.id))
+}
+
 // put adds a new item or replaces a changed one, wherever it belongs now.
 export function put(list, it, filter, search) {
   const out = without(list, it.id)

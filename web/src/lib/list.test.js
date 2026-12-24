@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { appendPage, fromPage, put, without } from './list.js'
+import { appendPage, fromPage, put, without, withUploads } from './list.js'
 import { ago, bytes, clock, dayName, expiry } from './time.js'
 
 const item = (id, more = {}) => ({ id, kind: 'text', text: `Note ${id}`, pinnedAt: null, ...more })
@@ -44,6 +44,17 @@ test('no gap and no duplicate when an old item is unpinned before its page is lo
 test('removing the oldest loaded item keeps the place to continue from', () => {
   const l = without(fromPage({ pins: [], items: [item(9), item(8)], hasMore: true }), 8)
   assert.equal(l.cursor, 8)
+})
+
+test('an upload stays in its place when it completes', () => {
+  const up = (key, id) => ({ key, id, clientId: `u${key}`, createdAt: 0 })
+  const keys = (items, ups) => withUploads(items, ups).map((r) => r.key)
+  const old = { ...item(5), clientId: 'old' }
+  const done = { ...item(6), clientId: 'u1' }
+  const before = ['u3', 'u2', 'u1', 'old']
+  assert.deepEqual(keys([old], [up(1, 0), up(2, 0), up(3, 0)]), before)
+  assert.deepEqual(keys([done, old], [up(1, 6), up(2, 0), up(3, 0)]), before) // reported early: not twice
+  assert.deepEqual(keys([done, old], [up(2, 7), up(3, 0)]), before)
 })
 
 test('times', () => {
